@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 
 
 import { loadRazorpay } from "../utils/loadRazorpay";
@@ -11,6 +11,7 @@ import { setSeoMeta } from "../utils/seo";
 
 function CheckoutPage() {
   const navigate = useNavigate();
+  const buyNow = useLocation().state?.buyNow;
 
   useEffect(() => {
     setSeoMeta({
@@ -25,6 +26,7 @@ function CheckoutPage() {
 
   const [cart, setCart] = useState(() => {
 
+    if (buyNow) return [buyNow];
     try {
 
       const saved =
@@ -266,9 +268,7 @@ function CheckoutPage() {
 
                 /* CLEAR CART */
 
-                localStorage.removeItem(
-                  "cart"
-                );
+                if (!buyNow) localStorage.removeItem("cart");
 
                 setCart([]);
 
