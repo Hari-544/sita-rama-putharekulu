@@ -3,7 +3,7 @@ import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
 import Razorpay from "razorpay";
-import crypto from "crypto";
+import { validSignature, capturedPaymentMatches } from "./utils/paymentSecurity.js";
 import path from "path";
 import { fileURLToPath } from "url";
 import sendOrderMail from "./utils/sendMail.js";
@@ -18,9 +18,17 @@ dotenv.config({
 
 const app = express();
 
-app.use(cors());
+app.disable("x-powered-by");
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || "https://sita-rama-putharekulu.vercel.app,http://localhost:5173").split(",").map(v => v.trim());
+app.use(cors({ origin(origin, callback) { callback(null, !origin || allowedOrigins.includes(origin)); } }));
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  res.setHeader("Cache-Control", "no-store");
+  next();
+});
 
-app.use(express.json());
+app.use(express.json({ limit: "32kb" }));
 
 /* RAZORPAY */
 
@@ -54,7 +62,7 @@ app.post(
       }
 
       const options = {
-        amount: payableAmount * 100,
+        amount: Math.round(payableAmount * 100),
         currency: "INR",
         receipt:
           "receipt_" + Date.now(),
@@ -117,24 +125,19 @@ app.post(
         });
       }
 
-      const body =
-        razorpay_order_id +
-        "|" +
-        razorpay_payment_id;
+      const isAuthentic = validSignature(razorpay_order_id, razorpay_payment_id, razorpay_signature, process.env.RAZORPAY_KEY_SECRET);
 
-      const expectedSignature =
-        crypto
-          .createHmac(
-            "sha256",
-            process.env
-              .RAZORPAY_KEY_SECRET
-          )
-          .update(body.toString())
-          .digest("hex");
-
-      const isAuthentic =
-        expectedSignature ===
-        razorpay_signature;
+      if (isAuthentic) {
+        const [payment, order] = await Promise.all([
+          razorpay.payments.fetch(razorpay_payment_id),
+          razorpay.orders.fetch(razorpay_order_id),
+        ]);
+        if (!capturedPaymentMatches(payment, order)) {
+          return res.status(409).json({ success: false, message: "Payment not captured or order mismatch" });
+        }
+        // Use provider-confirmed amount for the receipt, not the browser total.
+        req.verifiedAmount = payment.amount / 100;
+      }
 
       if (isAuthentic) {
 
@@ -157,7 +160,7 @@ app.post(
                 razorpay_order_id,
 
               amount:
-                finalTotal ?? totalAmount,
+                req.verifiedAmount,
 
             });
 
@@ -189,7 +192,7 @@ app.post(
         return res.json({
           success: true,
           emailSent,
-          emailError,
+          emailError: emailError ? { message: "Email notification failed" } : null,
           orderId:
             razorpay_order_id,
         });
@@ -215,7 +218,7 @@ app.post(
 
       res.status(500).json({
         success: false,
-        error: error.message,
+        message: "Payment verification failed",
       });
 
     }
@@ -276,13 +279,7 @@ app.post(
 
       res.status(500).json({
         success: false,
-        error: {
-          message: error.message,
-          code: error.code,
-          command: error.command,
-          response: error.response,
-          responseCode: error.responseCode,
-        },
+        message: "Status notification failed",
       });
 
     }
