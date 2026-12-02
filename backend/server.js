@@ -3,6 +3,11 @@ import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
 import Razorpay from "razorpay";
+import { firebaseServices, requireAdmin } from "./services/firebaseAdmin.js";
+import { quoteCart } from "./services/pricing.js";
+import { validateCustomer } from "./services/customer.js";
+import { FieldValue } from "firebase-admin/firestore";
+import { randomUUID } from "node:crypto";
 import { validSignature, capturedPaymentMatches } from "./utils/paymentSecurity.js";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -43,259 +48,63 @@ app.get("/", (req, res) => {
   res.send("Backend Running ✅");
 });
 
-/* CREATE ORDER */
-
-app.post(
-  "/api/payment/create-order",
-  async (req, res) => {
-
-    try {
-
-      const { amount } = req.body;
-      const payableAmount = Number(amount);
-
-      if (!Number.isFinite(payableAmount) || payableAmount <= 0) {
-        return res.status(400).json({
-          success: false,
-          message: "Invalid order amount",
-        });
-      }
-
-      const options = {
-        amount: Math.round(payableAmount * 100),
-        currency: "INR",
-        receipt:
-          "receipt_" + Date.now(),
-      };
-
-      const order =
-        await razorpay.orders.create(
-          options
-        );
-
-      res.json(order);
-
-    } catch (error) {
-
-      console.error("[CREATE ORDER] Order creation failed:", error);
-
-      res.status(500).json({
-        success: false,
-        message:
-          "Order creation failed",
-      });
-
-    }
-
-  }
-);
-
-/* VERIFY PAYMENT */
-
-app.post(
-  "/api/payment/verify",
-  async (req, res) => {
-
-    try {
-
-      const {
-        razorpay_order_id,
-        razorpay_payment_id,
-        razorpay_signature,
-
-        customerName,
-        email,
-        subtotal,
-        handlingFee,
-        finalTotal,
-        totalAmount,
-      } = req.body;
-
-      if (
-        !razorpay_order_id ||
-        !razorpay_payment_id ||
-        !razorpay_signature
-      ) {
-        console.error("[VERIFY] Missing Razorpay verification fields");
-
-        return res.status(400).json({
-          success: false,
-          message:
-            "Missing Razorpay verification fields",
-        });
-      }
-
-      const isAuthentic = validSignature(razorpay_order_id, razorpay_payment_id, razorpay_signature, process.env.RAZORPAY_KEY_SECRET);
-
-      if (isAuthentic) {
-        const [payment, order] = await Promise.all([
-          razorpay.payments.fetch(razorpay_payment_id),
-          razorpay.orders.fetch(razorpay_order_id),
-        ]);
-        if (!capturedPaymentMatches(payment, order)) {
-          return res.status(409).json({ success: false, message: "Payment not captured or order mismatch" });
-        }
-        // Use provider-confirmed amount for the receipt, not the browser total.
-        req.verifiedAmount = payment.amount / 100;
-      }
-
-      if (isAuthentic) {
-
-        let emailSent = false;
-        let emailError = null;
-
-        if (email) {
-
-          try {
-            const mailInfo = await sendOrderMail({
-
-              customerName:
-                customerName ||
-                "Customer",
-
-              customerEmail:
-                email,
-
-              orderId:
-                razorpay_order_id,
-
-              amount:
-                req.verifiedAmount,
-
-            });
-
-            emailSent = Boolean(mailInfo);
-            if (!emailSent) {
-              emailError = {
-                message:
-                  "Email notification skipped because Gmail SMTP authentication failed.",
-              };
-            }
-          } catch (mailError) {
-            emailError = {
-              message: mailError.message,
-              code: mailError.code,
-              command: mailError.command,
-              response: mailError.response,
-              responseCode: mailError.responseCode,
-            };
-
-            console.error("[VERIFY] Customer email failed:", emailError);
-          }
-
-        } else {
-
-          console.error("[VERIFY] Customer email missing in request body");
-
-        }
-
-        return res.json({
-          success: true,
-          emailSent,
-          emailError: emailError ? { message: "Email notification failed" } : null,
-          orderId:
-            razorpay_order_id,
-        });
-
-      } else {
-
-        console.error("[VERIFY] Invalid Razorpay signature");
-
-        return res.status(400).json({
-          success: false,
-          message:
-            "Invalid Signature",
-        });
-
-      }
-
-    } catch (error) {
-
-      console.error(
-        "[VERIFY] Payment verification error:",
-        error
-      );
-
-      res.status(500).json({
-        success: false,
-        message: "Payment verification failed",
-      });
-
-    }
-
-  }
-);
-
-
-
-/* UPDATE ORDER STATUS */
-
-app.post(
-  "/api/order/status-mail",
-  async (req, res) => {
-
-    try {
-
-      const {
-        customerName,
-        customerEmail,
-        orderId,
-        status,
-      } = req.body;
-
-      if (!customerEmail || !status) {
-        console.error("[STATUS ROUTE] Missing required status email fields");
-
-        return res.status(400).json({
-          success: false,
-          message:
-            "Missing customerEmail or status",
-        });
-      }
-
-      const mailInfo = await sendStatusMail({
-
-        customerName,
-        customerEmail,
-        orderId,
-        status,
-      });
-
-      res.json({
-        success: true,
-        messageId:
-          mailInfo.messageId,
-      });
-
-    } catch (error) {
-
-      console.error("[STATUS ROUTE] Mail failure:", {
-        message: error.message,
-        code: error.code,
-        command: error.command,
-        response: error.response,
-        responseCode: error.responseCode,
-      });
-
-      res.status(500).json({
-        success: false,
-        message: "Status notification failed",
-      });
-
-    }
-
-  }
-);
-
-/* SERVER */
-
-const PORT =
-  process.env.PORT || 5000;
-
-app.listen(PORT, () => {
-
-  console.info(
-    `Server running on port ${PORT}`
-  );
-
+app.post("/api/payment/create-order", async (req,res) => {
+  let customer, items;
+  try {
+    customer = validateCustomer(req.body.customer);
+    items = req.body.items;
+    if (!Array.isArray(items) || !items.length || items.length > 50 || items.some(x=>!x || typeof x.id !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(x.id))) throw new Error();
+  } catch { return res.status(400).json({message:"Invalid cart or delivery details"}); }
+  try {
+    const {db} = firebaseServices();
+    const docs = await db.getAll(...[...new Set(items.map(x=>x.id))].map(id=>db.collection("products").doc(id)));
+    let quote;
+    try { quote = quoteCart(items,new Map(docs.filter(d=>d.exists).map(d=>[d.id,d.data()]))); }
+    catch { return res.status(400).json({message:"Cart contains unavailable or invalid items"}); }
+    const order = await razorpay.orders.create({amount:quote.amountPaise,currency:"INR",receipt:randomUUID()});
+    await db.collection("paymentIntents").doc(order.id).create({...customer,...quote,createdAt:FieldValue.serverTimestamp()});
+    res.json({id:order.id,amount:order.amount,subtotal:quote.subtotal,handlingFee:quote.handlingFee,finalTotal:quote.finalTotal});
+  } catch { res.status(500).json({message:"Order creation failed"}); }
 });
+app.post("/api/payment/verify", async (req,res) => {
+  const {razorpay_order_id:id,razorpay_payment_id:pid,razorpay_signature:sig} = req.body;
+  if (!/^order_[A-Za-z0-9]+$/.test(id || "") || !/^pay_[A-Za-z0-9]+$/.test(pid || "") || !validSignature(id,pid,sig,process.env.RAZORPAY_KEY_SECRET)) return res.status(400).json({message:"Invalid payment signature"});
+  try {
+    const {db} = firebaseServices();
+    const [payment,order] = await Promise.all([razorpay.payments.fetch(pid),razorpay.orders.fetch(id)]);
+    if (!capturedPaymentMatches(payment,order)) return res.status(409).json({message:"Payment not captured or order mismatch"});
+    const intentRef = db.collection("paymentIntents").doc(id);
+    const orderRef = db.collection("orders").doc(id);
+    const result = await db.runTransaction(async tx=>{
+      const [intent,existing] = await Promise.all([tx.get(intentRef),tx.get(orderRef)]);
+      if (!intent.exists || intent.data().amountPaise !== payment.amount) throw new Error("Intent mismatch");
+      if (existing.exists) {
+        if(existing.data().razorpayPaymentId !== pid) throw new Error("Payment mismatch");
+        return {fresh:false,data:existing.data()};
+      }
+      const data = {...intent.data(),totalAmount:payment.amount/100,paymentStatus:"PAID",status:"Pending",razorpayPaymentId:pid,razorpayOrderId:id};
+      tx.create(orderRef,{...data,createdAt:FieldValue.serverTimestamp()});
+      return {fresh:true,data};
+    });
+    let emailSent = Boolean(result.data.emailSent);
+    if(result.fresh) {
+      try { emailSent = Boolean(await sendOrderMail({customerName:result.data.customerName,customerEmail:result.data.customerEmail,orderId:id,amount:result.data.finalTotal})); } catch { /* order remains paid */ }
+      if(emailSent) await orderRef.update({emailSent:true}).catch(()=>{});
+    }
+    res.json({success:true,orderId:id,emailSent,subtotal:result.data.subtotal,handlingFee:result.data.handlingFee,finalTotal:result.data.finalTotal});
+  } catch { res.status(500).json({message:"Verification incomplete. Contact support with your payment ID before retrying payment."}); }
+});
+app.post("/api/order/status-mail", requireAdmin, async (req,res)=>{
+  try {
+    const {orderId,status} = req.body;
+    if(typeof orderId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(orderId) || !["Preparing","Packed","Shipped","Delivered"].includes(status)) return res.sendStatus(400);
+    const {db}=firebaseServices();
+    const snapshot=await db.collection("orders").where("razorpayOrderId","==",orderId).limit(1).get();
+    if(snapshot.empty) return res.sendStatus(404);
+    const order=snapshot.docs[0].data();
+    if(order.status!==status || order.paymentStatus!=="PAID") return res.sendStatus(409);
+    await sendStatusMail({customerName:order.customerName,customerEmail:order.customerEmail,orderId,status});
+    res.json({success:true});
+  } catch { res.status(500).json({message:"Status notification failed"}); }
+});
+app.listen(process.env.PORT || 5000);
