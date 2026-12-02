@@ -7,7 +7,7 @@ import {
   useState,
 } from "react";
 import { Link } from "react-router-dom";
-import { collection, getDocs, query, where } from "firebase/firestore";
+import { collection, getDocs } from "firebase/firestore";
 
 import Footer from "../components/Footer";
 import hero from "../assets/premiumHero.jpg";
@@ -1259,20 +1259,10 @@ function HomePage() {
       setTrackedOrder(null);
       setHasSearched(true);
 
-      const snapshot = await getDocs(
-        query(
-          collection(db, "orders"),
-          where("phone", "==", sanitizedPhone),
-          where("razorpayOrderId", "==", sanitizedOrderId)
-        )
-      );
-
-      const foundOrder = snapshot.docs[0]
-        ? {
-            id: snapshot.docs[0].id,
-            ...snapshot.docs[0].data(),
-          }
-        : null;
+      const api = import.meta.env.VITE_API_BASE || (import.meta.env.DEV ? "http://localhost:5000" : "https://sita-rama-backend.onrender.com");
+      const response = await fetch(api+"/api/order/track",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({phone:sanitizedPhone,orderId:sanitizedOrderId})});
+      if (!response.ok && response.status!==404) throw new Error("Tracking unavailable");
+      const foundOrder = response.ok ? await response.json() : null;
 
       if (foundOrder) {
         setTrackedOrder(foundOrder);
