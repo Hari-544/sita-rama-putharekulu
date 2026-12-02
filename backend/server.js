@@ -107,4 +107,15 @@ app.post("/api/order/status-mail", requireAdmin, async (req,res)=>{
     res.json({success:true});
   } catch { res.status(500).json({message:"Status notification failed"}); }
 });
+app.post("/api/order/track", async (req,res)=>{
+  const {orderId,phone}=req.body;
+  if(typeof orderId!=="string" || !/^order_[A-Za-z0-9]+$/.test(orderId) || typeof phone!=="string" || !/^\d{10}$/.test(phone)) return res.sendStatus(400);
+  try {
+    const {db}=firebaseServices();
+    const snapshot=await db.collection("orders").where("razorpayOrderId","==",orderId).limit(1).get();
+    const data=snapshot.docs[0]?.data();
+    if(!data || data.phone!==phone) return res.sendStatus(404);
+    res.json({razorpayOrderId:orderId,status:data.status,paymentStatus:data.paymentStatus,totalAmount:data.totalAmount,createdAt:data.createdAt?.toDate()?.toISOString() || null});
+  } catch { res.sendStatus(500); }
+});
 app.listen(process.env.PORT || 5000);
