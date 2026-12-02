@@ -1,13 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
-import {
-  collection,
-  addDoc,
-  serverTimestamp,
-} from "firebase/firestore";
 
-import { db } from "../firebase";
 import { loadRazorpay } from "../utils/loadRazorpay";
 import {
   cloudinarySrcSet,
@@ -93,80 +87,6 @@ function CheckoutPage() {
   const finalTotal =
     subtotal + handlingFee;
 
-  /* SAVE ORDER TO FIREBASE */
-
-  const saveOrderToFirebase =
-    async (
-      paymentStatus,
-      response = {}
-    ) => {
-
-      try {
-
-        await addDoc(
-          collection(
-            db,
-            "orders"
-          ),
-          {
-              customerName:
-                customer.name,
-
-              customerEmail:
-                customer.email,
-
-              phone:
-                customer.phone,
-
-              address:
-                customer.address,
-
-              pincode:
-                customer.pincode,
-
-              products:
-                cart,
-
-              subtotal,
-
-              handlingFee,
-
-              finalTotal,
-
-              totalAmount: finalTotal,
-
-              paymentStatus,
-
-              status: "Pending",
-
-              razorpayPaymentId:
-                response.razorpay_payment_id ||
-                "",
-
-              razorpayOrderId:
-                response.razorpay_order_id ||
-                "",
-
-              createdAt:
-                serverTimestamp(),
-          }
-        );
-
-        return true;
-
-      } catch (firebaseError) {
-
-        console.error(
-          "FIREBASE ERROR:",
-          firebaseError
-        );
-
-        return false;
-
-      }
-
-    };
-
   /* PAYMENT */
 
   const handlePayment = async () => {
@@ -223,8 +143,7 @@ function CheckoutPage() {
             },
 
             body: JSON.stringify({
-              amount:
-                finalTotal,
+              items: cart.map(item => ({id: String(item.id), quantity: item.quantity})), customer,
             }),
           }
         );
@@ -239,6 +158,8 @@ function CheckoutPage() {
           "Unable to create Razorpay order"
         );
       }
+
+      if (order.amount !== Math.round(finalTotal * 100)) throw new Error("Catalog prices changed. Refresh your cart before paying.");
 
       /* RAZORPAY */
 
@@ -343,116 +264,6 @@ function CheckoutPage() {
                 verifyData.success
               ) {
 
-                /* SAVE TO FIREBASE */
-
-                const savedToFirebase = await saveOrderToFirebase(
-                    "PAID",
-                    response
-                  );
-
-                if (!savedToFirebase) {
-                  alert("Payment completed, but order sync to Firebase failed. Please contact support if this persists.");
-                }
-
-                /* WEB3FORMS */
-
-                try {
-
-                  const formData =
-                    new FormData();
-
-                  formData.append(
-                    "access_key",
-                    "723218c9-686f-484f-a5fc-1542b62b559a"
-                  );
-
-                  formData.append(
-                    "subject",
-                    "🛒 New Sweet Order"
-                  );
-
-                  formData.append(
-                    "from_name",
-                    "Sita Rama Putharekulu"
-                  );
-
-                  formData.append(
-                    "Customer Name",
-                    customer.name
-                  );
-
-                  formData.append(
-                    "Email",
-                    customer.email
-                  );
-
-                  formData.append(
-                    "Phone",
-                    customer.phone
-                  );
-
-                  formData.append(
-                    "Address",
-                    customer.address
-                  );
-
-                  formData.append(
-                    "Pincode",
-                    customer.pincode
-                  );
-
-                  formData.append(
-                    "Total Amount",
-                    `₹${finalTotal}`
-                  );
-
-                  formData.append(
-                    "Products",
-                    cart
-                      .map(
-                        (
-                          item
-                        ) =>
-                          `${item.name} × ${item.quantity}`
-                      )
-                      .join(", ")
-                  );
-
-                  formData.append(
-                    "Payment Status",
-                    "PAID ✅"
-                  );
-
-                  formData.append(
-                    "Razorpay Payment ID",
-                    response.razorpay_payment_id
-                  );
-
-                  formData.append(
-                    "Razorpay Order ID",
-                    response.razorpay_order_id
-                  );
-
-                  await fetch(
-                    "https://api.web3forms.com/submit",
-                    {
-                      method:
-                        "POST",
-
-                      body:
-                        formData,
-                    }
-                  );
-
-                } catch (web3Error) {
-
-                  console.error(
-                    "WEB3FORM ERROR:",
-                    web3Error
-                  );
-
-                }
-
                 /* CLEAR CART */
 
                 localStorage.removeItem(
@@ -479,10 +290,10 @@ function CheckoutPage() {
                     replace: true,
                     state: {
                       orderId: response.razorpay_order_id,
-                      amount: finalTotal,
-                      subtotal,
-                      handlingFee,
-                      finalTotal,
+                      amount: verifyData.finalTotal,
+                      subtotal: verifyData.subtotal,
+                      handlingFee: verifyData.handlingFee,
+                      finalTotal: verifyData.finalTotal,
                       customerName: customer.name.trim(),
                       customerEmail: customer.email.trim(),
                       emailSent: Boolean(verifyData.emailSent),
@@ -497,9 +308,7 @@ function CheckoutPage() {
 
               } else {
 
-                await saveOrderToFirebase(
-                  "FAILED"
-                );
+                
 
                 alert(
                   "Payment Verification Failed ❌"
@@ -518,12 +327,10 @@ function CheckoutPage() {
                 error
               );
 
-              await saveOrderToFirebase(
-                "FAILED"
-              );
+              
 
               alert(
-                "Verification Error ❌"
+                "Payment verification incomplete. Contact support with payment ID " + response.razorpay_payment_id + " before paying again."
               );
 
               setProcessing(
@@ -534,6 +341,7 @@ function CheckoutPage() {
 
           },
 
+        modal: { ondismiss: () => setProcessing(false) },
         prefill: {
           name:
             customer.name,
@@ -568,9 +376,7 @@ function CheckoutPage() {
             response
           );
 
-          await saveOrderToFirebase(
-            "FAILED"
-          );
+          
 
           alert(
             "Payment Failed ❌"
