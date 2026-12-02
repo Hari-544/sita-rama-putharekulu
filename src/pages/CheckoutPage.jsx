@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 
 
@@ -8,6 +8,8 @@ import {
   optimizeCloudinaryImage,
 } from "../utils/image";
 import { setSeoMeta } from "../utils/seo";
+
+import { deliveryErrors, digits } from "../utils/checkoutValidation";
 
 function CheckoutPage() {
   const navigate = useNavigate();
@@ -26,15 +28,14 @@ function CheckoutPage() {
 
   const [cart, setCart] = useState(() => {
 
-    if (buyNow) return [buyNow];
+    if (buyNow) return [{...buyNow, quantity: 1}];
     try {
 
       const saved =
         localStorage.getItem("cart");
 
-      return saved
-        ? JSON.parse(saved)
-        : [];
+      const parsed = saved ? JSON.parse(saved) : [];
+      return Array.isArray(parsed) ? parsed.filter(item => item && typeof item === "object") : [];
 
     } catch {
 
@@ -56,6 +57,13 @@ function CheckoutPage() {
       pincode: "",
     });
 
+  const [touched, setTouched] = useState({});
+  const [paymentError, setPaymentError] = useState("");
+  const [verificationPending, setVerificationPending] = useState(false);
+  const busy = useRef(false);
+  const errors = deliveryErrors(customer);
+  const valid = Object.keys(errors).length === 0;
+  const release = () => { busy.current = false; setProcessing(false); };
   const API_BASE =
     import.meta.env.VITE_API_BASE ||
     (import.meta.env.DEV
@@ -92,320 +100,54 @@ function CheckoutPage() {
   /* PAYMENT */
 
   const handlePayment = async () => {
-
+    if (busy.current || verificationPending || !valid || !cart.length) return;
+    busy.current = true;
+    setProcessing(true);
+    setPaymentError("");
+    let verifying = false;
     try {
-
-      if (
-        !customer.name ||
-        !customer.email ||
-        !customer.phone ||
-        !customer.address ||
-        !customer.pincode
-      ) {
-
-        alert(
-          "Please fill all delivery details"
-        );
-
-        return;
-
-      }
-
-      if (cart.length === 0) {
-
-        alert(
-          "Your cart is empty"
-        );
-
-        return;
-
-      }
-
-      setProcessing(true);
-
-      if (!import.meta.env.VITE_RAZORPAY_KEY && !import.meta.env.VITE_RAZORPAY_KEY_ID) {
-        alert("Payment configuration is unavailable. Please contact support.");
-        setProcessing(false);
-        return;
-      }
-
+      const key = import.meta.env.VITE_RAZORPAY_KEY || import.meta.env.VITE_RAZORPAY_KEY_ID;
+      if (!key || (import.meta.env.DEV && !key.startsWith("rzp_test_"))) throw new Error("Payment configuration is unavailable or unsafe for local testing.");
       await loadRazorpay();
-
-      /* CREATE ORDER */
-
-      const orderResponse =
-        await fetch(
-          `${API_BASE}/api/payment/create-order`,
-          {
-            method: "POST",
-
-            headers: {
-              "Content-Type":
-                "application/json",
-            },
-
-            body: JSON.stringify({
-              items: cart.map(item => ({id: String(item.id), quantity: item.quantity})), customer,
-            }),
-          }
-        );
-
-      const order =
-        await parseResponseJson(orderResponse);
-
-      if (!orderResponse.ok || !order?.id || !order?.amount) {
-        throw new Error(
-          order?.message ||
-          order?.error ||
-          "Unable to create Razorpay order"
-        );
-      }
-
+      const orderResponse = await fetch(API_BASE + "/api/payment/create-order", {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({items:cart.map(item=>({id:String(item.id),quantity:item.quantity})),customer})
+      });
+      const order = await parseResponseJson(orderResponse);
+      if (!orderResponse.ok || !order?.id || !order?.amount) throw new Error(order?.message || "Unable to create payment order.");
+      if (order.keyId && order.keyId !== key) throw new Error("Payment configuration mismatch. Contact support.");
       if (order.amount !== Math.round(finalTotal * 100)) throw new Error("Catalog prices changed. Refresh your cart before paying.");
-
-      /* RAZORPAY */
-
-      const options = {
-
-        key:
-          import.meta.env
-            .VITE_RAZORPAY_KEY ||
-          import.meta.env
-            .VITE_RAZORPAY_KEY_ID,
-
-        amount:
-          order.amount,
-
-        currency:
-          "INR",
-
-        name:
-          "Sita Rama Putharekulu",
-
-        description:
-          "Authentic Atreyapuram Sweets",
-
-        image:
-          "/favicon.svg",
-
-        order_id:
-          order.id,
-
-        handler:
-          async function (
-            response
-          ) {
-
-            try {
-
-              /* VERIFY PAYMENT */
-
-              const verifyPayload = {
-                razorpay_order_id:
-                  response.razorpay_order_id,
-
-                razorpay_payment_id:
-                  response.razorpay_payment_id,
-
-                razorpay_signature:
-                  response.razorpay_signature,
-
-                customerName:
-                  customer.name.trim(),
-
-                email:
-                  customer.email.trim(),
-
-                subtotal,
-
-                handlingFee,
-
-                finalTotal,
-
-                totalAmount:
-                  finalTotal,
-              };
-
-              const verifyResponse =
-                await fetch(
-                  `${API_BASE}/api/payment/verify`,
-                  {
-                    method:
-                      "POST",
-
-                    headers: {
-                      "Content-Type":
-                        "application/json",
-                    },
-
-                    body:
-                      JSON.stringify(
-                        verifyPayload
-                      ),
-                  }
-                );
-                const verifyData =
-                  await parseResponseJson(verifyResponse);
-
-                if (!verifyResponse.ok || !verifyData?.success) {
-                  throw new Error(
-                    verifyData?.message ||
-                    verifyData?.error ||
-                    "Payment verification failed"
-                  );
-                }
-
-              const emailErrorMessage =
-                verifyData.emailError?.response ||
-                verifyData.emailError?.message ||
-                "Check backend logs for SMTP details.";
-
-              /* SUCCESS */
-
-              if (
-                verifyData.success
-              ) {
-
-                /* CLEAR CART */
-
-                if (!buyNow) localStorage.removeItem("cart");
-
-                setCart([]);
-
-                setCustomer({
-                  name: "",
-                  email: "",
-                  phone: "",
-                  address: "",
-                  pincode: "",
-                });
-
-                setProcessing(
-                  false
-                );
-
-                navigate(
-                  "/success",
-                  {
-                    replace: true,
-                    state: {
-                      orderId: response.razorpay_order_id,
-                      amount: verifyData.finalTotal,
-                      subtotal: verifyData.subtotal,
-                      handlingFee: verifyData.handlingFee,
-                      finalTotal: verifyData.finalTotal,
-                      customerName: customer.name.trim(),
-                      customerEmail: customer.email.trim(),
-                      emailSent: Boolean(verifyData.emailSent),
-                      emailError: verifyData.emailSent
-                        ? ""
-                        : emailErrorMessage,
-                    },
-                  }
-                );
-
-                return;
-
-              } else {
-
-                
-
-                alert(
-                  "Payment Verification Failed ❌"
-                );
-
-                setProcessing(
-                  false
-                );
-
-              }
-
-            } catch (error) {
-
-              console.error(
-                "VERIFY ERROR:",
-                error
-              );
-
-              
-
-              alert(
-                "Payment verification incomplete. Contact support with payment ID " + response.razorpay_payment_id + " before paying again."
-              );
-
-              setProcessing(
-                false
-              );
-
-            }
-
-          },
-
-        modal: { ondismiss: () => setProcessing(false) },
-        prefill: {
-          name:
-            customer.name,
-
-          email:
-            customer.email,
-
-          contact:
-            customer.phone,
+      const razorpay = new window.Razorpay({
+        key, amount:order.amount, currency:"INR", name:"Sita Rama Putharekulu",
+        description:"Authentic Atreyapuram Sweets", order_id:order.id,
+        handler:async response=>{
+          verifying = true;
+          setPaymentError("");
+          try {
+            const verifyResponse = await fetch(API_BASE + "/api/payment/verify", {
+              method:"POST",headers:{"Content-Type":"application/json"},
+              body:JSON.stringify({razorpay_order_id:response.razorpay_order_id,razorpay_payment_id:response.razorpay_payment_id,razorpay_signature:response.razorpay_signature})
+            });
+            const data = await parseResponseJson(verifyResponse);
+            if (!verifyResponse.ok || !data?.success) throw new Error("Verification incomplete");
+            if (!buyNow) localStorage.removeItem("cart");
+            setCart([]);
+            navigate("/success",{replace:true,state:{orderId:response.razorpay_order_id,amount:data.finalTotal,subtotal:data.subtotal,handlingFee:data.handlingFee,finalTotal:data.finalTotal,customerName:customer.name.trim(),emailSent:Boolean(data.emailSent)}});
+          } catch {
+            setVerificationPending(true);
+            setPaymentError("Payment confirmation is incomplete. Do not pay again. Contact support with payment ID " + response.razorpay_payment_id);
+          } finally { release(); }
         },
-
-        theme: {
-          color:
-            "#ea580c",
-        },
-
-      };
-
-      const razorpay =
-        new window.Razorpay(
-          options
-        );
-
-      razorpay.on(
-        "payment.failed",
-        async function (
-          response
-        ) {
-
-          console.error(
-            "PAYMENT FAILED:",
-            response
-          );
-
-          
-
-          alert(
-            "Payment Failed ❌"
-          );
-
-          setProcessing(
-            false
-          );
-
-        }
-      );
-
+        modal:{ondismiss:()=>{if (!verifying) release();}},
+        prefill:{name:customer.name,email:customer.email,contact:customer.phone},
+        theme:{color:"#ea580c"}
+      });
+      razorpay.on("payment.failed",()=>setPaymentError("Payment was unsuccessful. Retry inside the payment window or close it to choose another method."));
       razorpay.open();
-
     } catch (error) {
-
-      console.error(
-        "MAIN ERROR:",
-        error
-      );
-
-      alert(
-          error?.message || "Something went wrong"
-      );
-
-      setProcessing(false);
-
+      setPaymentError(error?.message || "Unable to open checkout. Please try again.");
+      release();
     }
-
   };
 
   return (
@@ -466,13 +208,14 @@ function CheckoutPage() {
 
                     <img
                       src={optimizeCloudinaryImage(
-                        item.image,
+                        item.image || "/product-placeholder.svg",
                         240
                       )}
-                      srcSet={cloudinarySrcSet(
+                      onError={e=>{e.currentTarget.onerror=null;e.currentTarget.removeAttribute("srcset");if (!e.currentTarget.src.endsWith("/product-placeholder.svg")) e.currentTarget.src="/product-placeholder.svg";}}
+                      srcSet={item.image ? cloudinarySrcSet(
                         item.image,
                         [160, 240, 360]
-                      )}
+                      ) : undefined}
                       sizes="(min-width: 640px) 7.5rem, 6.5rem"
                       alt={item.name}
                       loading="lazy"
@@ -571,6 +314,13 @@ function CheckoutPage() {
                 <input
                   type="text"
                   placeholder="e.g., Hari Krishna"
+                  id="name"
+                  disabled={processing}
+                  aria-invalid={Boolean(touched.name && errors.name)}
+                  aria-describedby="name-error"
+                  onBlur={()=>setTouched(old=>({...old,name:true}))}
+                  maxLength={100}
+                  
                   value={customer.name}
                   onChange={(e) =>
                     setCustomer({
@@ -580,6 +330,7 @@ function CheckoutPage() {
                   }
                   className="w-full rounded-2xl border border-orange-200 bg-white px-4 py-3 outline-none transition focus:border-orange-500"
                 />
+                {touched.name && errors.name && <p id="name-error" className="mt-2 text-sm text-red-700">{errors.name}</p>}
 
               </div>
 
@@ -592,6 +343,13 @@ function CheckoutPage() {
                 <input
                   type="email"
                   placeholder="e.g., example@gmail.com"
+                  id="email"
+                  disabled={processing}
+                  aria-invalid={Boolean(touched.email && errors.email)}
+                  aria-describedby="email-error"
+                  onBlur={()=>setTouched(old=>({...old,email:true}))}
+                  maxLength={254}
+                  
                   value={customer.email}
                   onChange={(e) =>
                     setCustomer({
@@ -601,6 +359,7 @@ function CheckoutPage() {
                   }
                   className="w-full rounded-2xl border border-orange-200 bg-white px-4 py-3 outline-none transition focus:border-orange-500"
                 />
+                {touched.email && errors.email && <p id="email-error" className="mt-2 text-sm text-red-700">{errors.email}</p>}
 
               </div>
 
@@ -613,15 +372,23 @@ function CheckoutPage() {
                 <input
                   type="tel"
                   placeholder="e.g., 9876543210"
+                  id="phone"
+                  disabled={processing}
+                  aria-invalid={Boolean(touched.phone && errors.phone)}
+                  aria-describedby="phone-error"
+                  onBlur={()=>setTouched(old=>({...old,phone:true}))}
+                  maxLength={10}
+                  inputMode="numeric"
                   value={customer.phone}
                   onChange={(e) =>
                     setCustomer({
                       ...customer,
-                      phone: e.target.value,
+                      phone: digits(e.target.value,10),
                     })
                   }
                   className="w-full rounded-2xl border border-orange-200 bg-white px-4 py-3 outline-none transition focus:border-orange-500"
                 />
+                {touched.phone && errors.phone && <p id="phone-error" className="mt-2 text-sm text-red-700">{errors.phone}</p>}
 
               </div>
 
@@ -634,6 +401,13 @@ function CheckoutPage() {
                 <textarea
                   rows="4"
                   placeholder="Door Number, Street Name, Landmark, City/Village"
+                  id="address"
+                  disabled={processing}
+                  aria-invalid={Boolean(touched.address && errors.address)}
+                  aria-describedby="address-error"
+                  onBlur={()=>setTouched(old=>({...old,address:true}))}
+                  maxLength={500}
+                  
                   value={customer.address}
                   onChange={(e) =>
                     setCustomer({
@@ -643,6 +417,7 @@ function CheckoutPage() {
                   }
                   className="w-full rounded-2xl border border-orange-200 bg-white px-4 py-3 outline-none transition focus:border-orange-500"
                 />
+                {touched.address && errors.address && <p id="address-error" className="mt-2 text-sm text-red-700">{errors.address}</p>}
 
               </div>
 
@@ -656,21 +431,31 @@ function CheckoutPage() {
                   type="text"
                   maxLength="6"
                   placeholder="e.g., 533214"
+                  id="pincode"
+                  disabled={processing}
+                  aria-invalid={Boolean(touched.pincode && errors.pincode)}
+                  aria-describedby="pincode-error"
+                  onBlur={()=>setTouched(old=>({...old,pincode:true}))}
+                  
+                  inputMode="numeric"
                   value={customer.pincode}
                   onChange={(e) =>
                     setCustomer({
                       ...customer,
-                      pincode: e.target.value,
+                      pincode: digits(e.target.value,6),
                     })
                   }
                   className="w-full rounded-2xl border border-orange-200 bg-white px-4 py-3 outline-none transition focus:border-orange-500"
                 />
+                {touched.pincode && errors.pincode && <p id="pincode-error" className="mt-2 text-sm text-red-700">{errors.pincode}</p>}
 
               </div>
 
+              {paymentError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-red-700">{paymentError}</p>}
+              {!valid && <p className="text-sm text-stone-600">Complete all delivery details to enable payment.</p>}
               <button
                 onClick={handlePayment}
-                disabled={processing}
+                disabled={processing || !valid || !cart.length || verificationPending}
                 className="btn btn-primary w-full py-4 mt-6 text-base font-bold"
               >
 
