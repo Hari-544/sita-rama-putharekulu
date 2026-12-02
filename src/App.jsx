@@ -3,6 +3,7 @@ import { Routes, Route } from "react-router-dom";
 
 import ErrorBoundary from "./components/ErrorBoundary";
 
+const TrackOrderPage = lazy(() => import("./pages/TrackOrderPage"));
 const HomePage = lazy(() => import("./pages/HomePage"));
 const ReviewsPage = lazy(() => import("./pages/ReviewsPage"));
 const BuyNowPage = lazy(() => import("./pages/BuyNowPage"));
@@ -36,7 +37,7 @@ function App() {
 
           <Route
             path="/track-order"
-            element={<HomePage />}
+            element={<TrackOrderPage />}
           />
 
           <Route
