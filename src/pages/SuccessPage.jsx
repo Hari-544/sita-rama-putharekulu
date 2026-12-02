@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useEffect } from "react";
 import { setSeoMeta } from "../utils/seo";
 
@@ -130,12 +131,12 @@ function SuccessPage() {
           </div>
         </div>
 
-        <a
-          href="/track-order"
+        <Link
+          to={paymentDetails.orderId ? "/track-order?orderId=" + encodeURIComponent(paymentDetails.orderId) : "/track-order"}
           className="btn btn-primary w-full py-4 mt-8 text-base sm:text-lg"
         >
           Track Order
-        </a>
+        </Link>
 
         <a href="/" className="btn btn-secondary w-full py-4 mt-5 text-base sm:text-lg">
           Continue Shopping
