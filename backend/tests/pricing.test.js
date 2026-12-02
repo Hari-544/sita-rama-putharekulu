@@ -12,5 +12,5 @@ test("reject invalid carts",()=>{
 });
 test("validates delivery data",()=>{
  assert.throws(()=>validateCustomer({name:"A"}));
- assert.equal(validateCustomer({name:"A",email:"a@example.com",phone:"9876543210",address:"Street",pincode:"530001"}).phone,"9876543210");
+ assert.equal(validateCustomer({name:"Test User",email:"a@example.com",phone:"9876543210",address:"123 Test Street",pincode:"530001"}).phone,"9876543210");
 });
