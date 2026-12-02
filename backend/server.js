@@ -1,5 +1,6 @@
 /* global process */
 import express from "express";
+import { rateLimit } from "./utils/rateLimit.js";
 import cors from "cors";
 import dotenv from "dotenv";
 import Razorpay from "razorpay";
@@ -24,6 +25,7 @@ dotenv.config({
 const app = express();
 
 app.disable("x-powered-by");
+if (process.env.TRUST_PROXY_HOPS === "1") app.set("trust proxy", 1);
 const allowedOrigins = (process.env.ALLOWED_ORIGINS || "https://sita-rama-putharekulu.vercel.app,http://localhost:5173").split(",").map(v => v.trim());
 app.use(cors({ origin(origin, callback) { callback(null, !origin || allowedOrigins.includes(origin)); } }));
 app.use((req, res, next) => {
@@ -48,7 +50,7 @@ app.get("/", (req, res) => {
   res.send("Backend Running ✅");
 });
 
-app.post("/api/payment/create-order", async (req,res) => {
+app.post("/api/payment/create-order", rateLimit({limit:10}), async (req,res) => {
   let customer, items;
   try {
     customer = validateCustomer(req.body.customer);
@@ -63,11 +65,11 @@ app.post("/api/payment/create-order", async (req,res) => {
     catch { return res.status(400).json({message:"Cart contains unavailable or invalid items"}); }
     const order = await razorpay.orders.create({amount:quote.amountPaise,currency:"INR",receipt:randomUUID()});
     await db.collection("paymentIntents").doc(order.id).create({...customer,...quote,createdAt:FieldValue.serverTimestamp()});
-    res.json({id:order.id,amount:order.amount,subtotal:quote.subtotal,handlingFee:quote.handlingFee,finalTotal:quote.finalTotal});
+    res.json({id:order.id,keyId:process.env.RAZORPAY_KEY_ID,amount:order.amount,subtotal:quote.subtotal,handlingFee:quote.handlingFee,finalTotal:quote.finalTotal});
   } catch { res.status(500).json({message:"Order creation failed"}); }
 });
-app.post("/api/payment/verify", async (req,res) => {
-  const {razorpay_order_id:id,razorpay_payment_id:pid,razorpay_signature:sig} = req.body;
+app.post("/api/payment/verify", rateLimit({limit:30}), async (req,res) => {
+  const {razorpay_order_id:id,razorpay_payment_id:pid,razorpay_signature:sig} = req.body || {};
   if (!/^order_[A-Za-z0-9]+$/.test(id || "") || !/^pay_[A-Za-z0-9]+$/.test(pid || "") || !validSignature(id,pid,sig,process.env.RAZORPAY_KEY_SECRET)) return res.status(400).json({message:"Invalid payment signature"});
   try {
     const {db} = firebaseServices();
@@ -94,7 +96,7 @@ app.post("/api/payment/verify", async (req,res) => {
     res.json({success:true,orderId:id,emailSent,subtotal:result.data.subtotal,handlingFee:result.data.handlingFee,finalTotal:result.data.finalTotal});
   } catch { res.status(500).json({message:"Verification incomplete. Contact support with your payment ID before retrying payment."}); }
 });
-app.post("/api/order/status-mail", requireAdmin, async (req,res)=>{
+app.post("/api/order/status-mail", rateLimit({limit:30}), requireAdmin, async (req,res)=>{
   try {
     const {orderId,status} = req.body;
     if(typeof orderId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(orderId) || !["Preparing","Packed","Shipped","Delivered"].includes(status)) return res.sendStatus(400);
@@ -107,8 +109,8 @@ app.post("/api/order/status-mail", requireAdmin, async (req,res)=>{
     res.json({success:true});
   } catch { res.status(500).json({message:"Status notification failed"}); }
 });
-app.post("/api/order/track", async (req,res)=>{
-  const {orderId,phone}=req.body;
+app.post("/api/order/track", rateLimit({limit:15}), async (req,res)=>{
+  const {orderId,phone}=req.body || {};
   if(typeof orderId!=="string" || !/^order_[A-Za-z0-9]+$/.test(orderId) || typeof phone!=="string" || !/^\d{10}$/.test(phone)) return res.sendStatus(400);
   try {
     const {db}=firebaseServices();
@@ -118,4 +120,5 @@ app.post("/api/order/track", async (req,res)=>{
     res.json({razorpayOrderId:orderId,status:data.status,paymentStatus:data.paymentStatus,totalAmount:data.totalAmount,createdAt:data.createdAt?.toDate()?.toISOString() || null});
   } catch { res.sendStatus(500); }
 });
+app.use((err,req,res,next)=>{ if(res.headersSent) return next(err); res.status(err.status===413?413:err.status===400?400:500).json({message:"Unable to process request"}); });
 app.listen(process.env.PORT || 5000);
