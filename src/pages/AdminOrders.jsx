@@ -1,7 +1,7 @@
 ﻿import { useEffect, useState } from "react";
 import { collection, doc, getDocs, updateDoc } from "firebase/firestore";
 
-import { db } from "../firebase";
+import { db, auth } from "../firebase";
 
 const STATUS_OPTIONS = ["Preparing", "Packed", "Shipped", "Delivered"];
 
@@ -106,6 +106,7 @@ function AdminOrders({ embedded = false }) {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
+              Authorization: `Bearer ${await auth.currentUser.getIdToken()}`,
             },
             body: JSON.stringify(statusMailPayload),
           }
