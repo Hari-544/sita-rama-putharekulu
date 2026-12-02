@@ -501,7 +501,7 @@ function HeroSection({ totalProducts, featuredCount, categoryCount, totalCartCou
             </a>
 
             <a
-              href="#track-order"
+              href="/track-order"
               className="inline-flex items-center justify-center gap-2 rounded-full border border-orange-500 bg-orange-500/85 px-5 py-2.5 text-sm font-black text-white-700 shadow-sm backdrop-blur-xl transition duration-300 hover:-translate-y-0.5 hover:border-orange-400 hover:bg-orange-50"
             >
               Track Order
@@ -605,7 +605,7 @@ function FeaturedSection({ products, loading, cartMap, onAdd, onDecrease }) {
           description="Premium spotlight products selected directly from Firestore using the featured flag."
           action={
             <a
-              href="#track-order"
+              href="/track-order"
               className="inline-flex items-center gap-2 rounded-full border border-orange-500 bg-white/85 px-5 py-3 text-sm font-black text-orange-700 shadow-sm backdrop-blur-xl transition duration-300 hover:-translate-y-0.5 hover:border-orange-400 hover:bg-orange-50"
             >
               Track an order
@@ -1299,7 +1299,7 @@ function HomePage() {
             </a>
 
             <a
-              href="#track-order"
+              href="/track-order"
               className="hidden rounded-full px-4 py-2 text-sm font-bold text-stone-600 transition hover:bg-orange-50 hover:text-orange-700 md:inline-flex"
             >
               Track
@@ -1507,7 +1507,7 @@ function HomePage() {
             Featured
           </a>
 
-          <a href="#track-order" className="flex flex-col items-center gap-1 rounded-full px-2 py-2 transition hover:bg-orange-50 hover:text-orange-700">
+          <a href="/track-order" className="flex flex-col items-center gap-1 rounded-full px-2 py-2 transition hover:bg-orange-50 hover:text-orange-700">
             <span className="text-base">📦</span>
             Track
           </a>
