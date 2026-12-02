@@ -8,7 +8,7 @@ import { firebaseServices, requireAdmin } from "./services/firebaseAdmin.js";
 import { quoteCart } from "./services/pricing.js";
 import { validateCustomer } from "./services/customer.js";
 import { FieldValue } from "firebase-admin/firestore";
-import { randomUUID } from "node:crypto";
+import { randomUUID, createHmac, timingSafeEqual } from "node:crypto";
 import { validSignature, capturedPaymentMatches } from "./utils/paymentSecurity.js";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -35,6 +35,27 @@ app.use((req, res, next) => {
   next();
 });
 
+app.post("/api/payment/webhook", express.raw({type:"application/json",limit:"128kb"}), async (req,res)=>{
+  const secret=process.env.RAZORPAY_WEBHOOK_SECRET;
+  if(!secret) return res.sendStatus(503);
+  const sig=req.get("x-razorpay-signature") || "";
+  if(!Buffer.isBuffer(req.body) || !/^[a-f0-9]{64}$/i.test(sig)) return res.sendStatus(400);
+  const expected=createHmac("sha256",secret).update(req.body).digest();
+  if(!timingSafeEqual(expected,Buffer.from(sig,"hex"))) return res.sendStatus(401);
+  try {
+    const event=JSON.parse(req.body.toString("utf8"));
+    if(event.event!=="payment.captured") return res.sendStatus(200);
+    const entity=event.payload?.payment?.entity;
+    const id=entity?.order_id, pid=entity?.id;
+    if(typeof id!=="string" || typeof pid!=="string" || !/^order_[A-Za-z0-9]+$/.test(id) || !/^pay_[A-Za-z0-9]+$/.test(pid)) return res.sendStatus(400);
+    const {db}=firebaseServices();
+    if(!(await db.collection("paymentIntents").doc(id).get()).exists) return res.sendStatus(200);
+    const [payment,order]=await Promise.all([razorpay.payments.fetch(pid),razorpay.orders.fetch(id)]);
+    if(!capturedPaymentMatches(payment,order)) return res.sendStatus(409);
+    await finalizePayment(db,id,pid,payment);
+    return res.sendStatus(200);
+  } catch { return res.sendStatus(500); }
+});
 app.use(express.json({ limit: "32kb" }));
 
 /* RAZORPAY */
@@ -43,6 +64,29 @@ const razorpay = new Razorpay({
   key_id: process.env.RAZORPAY_KEY_ID,
   key_secret: process.env.RAZORPAY_KEY_SECRET,
 });
+
+async function finalizePayment(db,id,pid,payment) {
+    const intentRef = db.collection("paymentIntents").doc(id);
+    const orderRef = db.collection("orders").doc(id);
+    const result = await db.runTransaction(async tx=>{
+      const [intent,existing] = await Promise.all([tx.get(intentRef),tx.get(orderRef)]);
+      if (!intent.exists || intent.data().amountPaise !== payment.amount) throw new Error("Intent mismatch");
+      if (existing.exists) {
+        if(existing.data().razorpayPaymentId !== pid) throw new Error("Payment mismatch");
+        return {fresh:false,data:existing.data()};
+      }
+      const data = {...intent.data(),totalAmount:payment.amount/100,paymentStatus:"PAID",status:"Pending",razorpayPaymentId:pid,razorpayOrderId:id};
+      tx.create(orderRef,{...data,createdAt:FieldValue.serverTimestamp()});
+      return {fresh:true,data};
+    });
+    let emailSent = Boolean(result.data.emailSent);
+    if(result.fresh) {
+      try { emailSent = Boolean(await sendOrderMail({customerName:result.data.customerName,customerEmail:result.data.customerEmail,orderId:id,amount:result.data.finalTotal})); } catch { /* order remains paid */ }
+      if(emailSent) await orderRef.update({emailSent:true}).catch(()=>{});
+    }
+
+    return {result,emailSent};
+}
 
 /* TEST ROUTE */
 
@@ -75,24 +119,7 @@ app.post("/api/payment/verify", rateLimit({limit:30}), async (req,res) => {
     const {db} = firebaseServices();
     const [payment,order] = await Promise.all([razorpay.payments.fetch(pid),razorpay.orders.fetch(id)]);
     if (!capturedPaymentMatches(payment,order)) return res.status(409).json({message:"Payment not captured or order mismatch"});
-    const intentRef = db.collection("paymentIntents").doc(id);
-    const orderRef = db.collection("orders").doc(id);
-    const result = await db.runTransaction(async tx=>{
-      const [intent,existing] = await Promise.all([tx.get(intentRef),tx.get(orderRef)]);
-      if (!intent.exists || intent.data().amountPaise !== payment.amount) throw new Error("Intent mismatch");
-      if (existing.exists) {
-        if(existing.data().razorpayPaymentId !== pid) throw new Error("Payment mismatch");
-        return {fresh:false,data:existing.data()};
-      }
-      const data = {...intent.data(),totalAmount:payment.amount/100,paymentStatus:"PAID",status:"Pending",razorpayPaymentId:pid,razorpayOrderId:id};
-      tx.create(orderRef,{...data,createdAt:FieldValue.serverTimestamp()});
-      return {fresh:true,data};
-    });
-    let emailSent = Boolean(result.data.emailSent);
-    if(result.fresh) {
-      try { emailSent = Boolean(await sendOrderMail({customerName:result.data.customerName,customerEmail:result.data.customerEmail,orderId:id,amount:result.data.finalTotal})); } catch { /* order remains paid */ }
-      if(emailSent) await orderRef.update({emailSent:true}).catch(()=>{});
-    }
+    const {result,emailSent} = await finalizePayment(db,id,pid,payment);
     res.json({success:true,orderId:id,emailSent,subtotal:result.data.subtotal,handlingFee:result.data.handlingFee,finalTotal:result.data.finalTotal});
   } catch { res.status(500).json({message:"Verification incomplete. Contact support with your payment ID before retrying payment."}); }
 });
