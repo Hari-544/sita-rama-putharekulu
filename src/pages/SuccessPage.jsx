@@ -38,8 +38,8 @@ function SuccessPage() {
 
   if (!paymentDetails) {
     return (
-      <main className="responsive-shell adaptive-section safe-bottom min-h-screen bg-linear-to-b from-orange-50 via-yellow-50 to-white flex items-center justify-center">
-        <section className="panel-shell adaptive-card mx-auto w-full max-w-2xl p-6 text-center sm:p-10">
+      <main className="sr-commerce responsive-shell adaptive-section safe-bottom min-h-screen bg-linear-to-b from-orange-50 via-yellow-50 to-white flex items-center justify-center">
+        <section className="sr-panel panel-shell adaptive-card mx-auto w-full max-w-2xl p-6 text-center sm:p-10">
           <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-orange-100 shadow-inner sm:h-24 sm:w-24">
             <span className="text-5xl text-orange-600">⌂</span>
           </div>
@@ -61,8 +61,8 @@ function SuccessPage() {
   }
 
   return (
-    <main className="responsive-shell adaptive-section safe-bottom min-h-screen bg-linear-to-b from-orange-50 via-yellow-50 to-white flex items-center justify-center">
-      <section className="panel-shell adaptive-card mx-auto w-full max-w-2xl p-6 text-center sm:p-10">
+    <main className="sr-commerce responsive-shell adaptive-section safe-bottom min-h-screen bg-linear-to-b from-orange-50 via-yellow-50 to-white flex items-center justify-center">
+      <section className="sr-panel panel-shell adaptive-card mx-auto w-full max-w-2xl p-6 text-center sm:p-10">
         <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-green-100 shadow-inner sm:h-24 sm:w-24">
           <span className="text-5xl text-green-700">✓</span>
         </div>
