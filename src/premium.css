@@ -72,3 +72,8 @@
 @media(max-width:1023px){.sr-product-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:767px){.sr-editorial-inner{grid-template-columns:1fr;gap:22px;padding:26px 18px}.sr-editorial-copy{text-align:center}.sr-editorial-copy h1{font-size:clamp(2.8rem,11vw,4.2rem)}.sr-hero-actions{justify-content:center}.sr-editorial-photo{max-width:440px;width:100%;margin:auto;border-radius:70px 70px 14px 14px}.sr-editorial-photo img{aspect-ratio:16/10}.sr-trust-strip{gap:8px 16px;font-size:11px}.sr-product-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.sr-product-body{padding:10px;gap:8px}.sr-product-body h3{font-size:1.05rem}.sr-product-body .sr-kicker{font-size:9px;letter-spacing:.08em}.sr-product-description{font-size:12px}.sr-store .site-footer{padding-bottom:100px}.sr-store{padding-bottom:0}}
 @media(max-width:340px){.sr-product-grid{grid-template-columns:1fr}}
+
+/* Keep original branded artwork fully visible at every viewport. */
+.sr-editorial-photo.sr-original-hero{border-radius:18px;background:#fff8ee}
+.sr-editorial-photo.sr-original-hero img{width:100%;height:auto;aspect-ratio:auto;object-fit:contain;border-radius:0}
+.sr-original-hero span{position:static;display:block;border-radius:0;text-align:center}
