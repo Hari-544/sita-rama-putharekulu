@@ -237,7 +237,7 @@ function SectionHeading({ eyebrow, title, description, action }) {
           {eyebrow}
         </span>
 
-        <h2 className="mt-4 text-[clamp(1.95rem,4vw,3.8rem)] font-black leading-[0.95] tracking-tight text-stone-950">
+        <h2 className="sr-section-title mt-4 text-[clamp(1.95rem,4vw,3.8rem)] font-black leading-[0.95] tracking-tight text-stone-950">
           {title}
         </h2>
 
@@ -335,7 +335,8 @@ const ProductCard = memo(function ProductCard({ product, quantity, onAdd, onDecr
         <div className={`relative bg-linear-to-b from-orange-50 to-white ${compact ? "p-4" : "p-4"}`}>
           <div className="aspect-square overflow-hidden rounded-[24px] bg-white">
             <img
-              src={imageSrc}
+              src={imageSrc || "/product-placeholder.svg"}
+              onError={e=>{e.currentTarget.removeAttribute("srcset");if(!e.currentTarget.src.endsWith("/product-placeholder.svg"))e.currentTarget.src="/product-placeholder.svg";}}
               srcSet={cloudinarySquareSrcSet(
                 product.image,
                 compact
@@ -459,19 +460,19 @@ const ProductCard = memo(function ProductCard({ product, quantity, onAdd, onDecr
 
 function HeroSection({ totalProducts, featuredCount, categoryCount, totalCartCount }) {
   const heroStats = [
-    { value: totalProducts, label: "Live products" },
+    { value: totalProducts, label: "Sweet varieties" },
     { value: featuredCount, label: "Featured picks" },
-    { value: categoryCount, label: "Auto categories" },
+    { value: categoryCount, label: "Collections" },
     { value: totalCartCount, label: "Items in cart" },
   ];
 
   return (
-    <section className="relative isolate overflow-hidden py-10 lg:py-20">
+    <section className="sr-hero relative isolate overflow-hidden py-10 lg:py-20">
       <div className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_top_left,rgba(249,115,22,0.16),transparent_30%),radial-gradient(circle_at_top_right,rgba(251,191,36,0.14),transparent_24%),linear-gradient(180deg,#fffaf5_0%,#fff7ef_55%,#fffdfb_100%)]" />
       <div className="absolute left-[-6rem] top-24 -z-10 h-56 w-56 rounded-full bg-orange-200/35 blur-3xl" />
       <div className="absolute right-[-5rem] top-10 -z-10 h-64 w-64 rounded-full bg-amber-200/30 blur-3xl" />
 
-      <div className="mx-auto grid w-full max-w-[1480px] gap-12 px-4 sm:px-6 lg:grid-cols-2 lg:items-center lg:px-8 xl:gap-14">
+      <div className="sr-hero-inner mx-auto grid w-full max-w-[1480px] gap-12 px-4 sm:px-6 lg:grid-cols-2 lg:items-center lg:px-8 xl:gap-14">
         <div className="space-y-7 text-center lg:text-left">
           <span className="inline-flex items-center gap-2 rounded-full border border-orange-200 bg-white/85 px-4 py-2 text-[11px] font-black uppercase tracking-[0.3em] text-orange-700 shadow-sm backdrop-blur-xl">
             Authentic Atreyapuram Craftsmanship
@@ -487,14 +488,14 @@ function HeroSection({ totalProducts, featuredCount, categoryCount, totalCartCou
             </h1>
 
             <p className="mx-auto max-w-2xl text-[clamp(1rem,1.5vw,1.2rem)] leading-8 text-stone-600 lg:mx-0">
-              A premium realtime ecommerce homepage for handcrafted Andhra sweets, built for conversion, trust, and a polished startup-grade shopping experience.
+              Discover the delicate layers of Andhra’s beloved traditional sweet. Choose your favourite Putharekulu and bring a little sweetness to everyday moments and celebrations.
             </p>
           </div>
 
           <div className="flex flex-col gap-3 sm:flex-row sm:justify-center lg:justify-start">
             <a
               href="#featured-products"
-              className="inline-flex items-center justify-center gap-2 rounded-full bg-linear-to-r from-orange-600 to-amber-500 px-5 py-2.5 text-sm font-black text-stone-950 shadow-[0_18px_35px_rgba(249,115,22,0.28)] transition duration-300 hover:-translate-y-0.5 hover:from-orange-500 hover:to-amber-400"
+              className="sr-primary"
             >
               Shop Now
               <span aria-hidden="true">→</span>
@@ -502,7 +503,7 @@ function HeroSection({ totalProducts, featuredCount, categoryCount, totalCartCou
 
             <a
               href="/track-order"
-              className="inline-flex items-center justify-center gap-2 rounded-full border border-orange-500 bg-orange-500/85 px-5 py-2.5 text-sm font-black text-white-700 shadow-sm backdrop-blur-xl transition duration-300 hover:-translate-y-0.5 hover:border-orange-400 hover:bg-orange-50"
+              className="sr-secondary"
             >
               Track Order
             </a>
@@ -528,23 +529,23 @@ function HeroSection({ totalProducts, featuredCount, categoryCount, totalCartCou
         <div className="relative">
           <div className="absolute -left-4 top-10 hidden rounded-2xl border border-white/70 bg-white/90 px-4 py-3 shadow-[0_16px_40px_rgba(249,115,22,0.1)] backdrop-blur-xl lg:block">
             <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-stone-400">
-              Realtime sync
+              From Andhra
             </p>
             <p className="mt-1 text-sm font-black text-orange-700">
-              Firestore live updates
+              Traditional sweets
             </p>
           </div>
 
           <div className="absolute -right-3 bottom-8 hidden rounded-2xl border border-white/70 bg-white/90 px-4 py-3 shadow-[0_16px_40px_rgba(249,115,22,0.1)] backdrop-blur-xl lg:block">
             <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-stone-400">
-              Fast delivery
+              Made for sharing
             </p>
             <p className="mt-1 text-sm font-black text-orange-700">
-              Built for trust
+              Celebrate sweet moments
             </p>
           </div>
 
-          <div className="relative overflow-hidden rounded-[32px] border border-white/70 bg-white/80 p-3 shadow-[0_28px_90px_rgba(249,115,22,0.16)] backdrop-blur-xl">
+          <div className="sr-hero-photo relative">
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(251,191,36,0.12),transparent_28%),radial-gradient(circle_at_bottom_left,rgba(249,115,22,0.12),transparent_26%)]" />
 
             <div className="relative overflow-hidden rounded-[28px] border border-orange-100 bg-white">
@@ -1277,13 +1278,13 @@ function HomePage() {
   };
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#fffaf5]">
-      <header className="sticky top-0 z-50 border-b border-orange-100/80 bg-white/88 shadow-[0_10px_30px_rgba(249,115,22,0.06)] backdrop-blur-xl">
+    <div className="sr-store min-h-screen overflow-x-hidden bg-[#fffaf5]">
+      <header className="sr-header sticky top-0 z-50 border-b border-orange-100/80 bg-white/88 shadow-[0_10px_30px_rgba(249,115,22,0.06)] backdrop-blur-xl">
         <div className={`${pageShell} flex items-center justify-between py-4 sm:py-5`}>
           <Link to="/" className="leading-none transition hover:opacity-90">
-            <h1 className="text-[clamp(1.1rem,2vw,1.75rem)] font-black tracking-tight text-stone-950">
+            <span className="block sr-brand text-[clamp(1.1rem,2vw,1.75rem)]">
               SITA RAMA
-            </h1>
+            </span>
 
             <span className="text-[10px] font-black uppercase tracking-[0.34em] text-orange-600 sm:text-xs">
               Putharekulu
@@ -1495,7 +1496,7 @@ function HomePage() {
         </div>
       </section>
 
-      <nav className="fixed bottom-4 left-4 right-4 z-50 rounded-full border border-orange-100 bg-white/95 px-3 py-2 shadow-[0_18px_50px_rgba(249,115,22,0.18)] backdrop-blur-xl sm:hidden">
+      <nav className="sr-mobile-nav fixed bottom-4 left-4 right-4 z-50 rounded-full border border-orange-100 bg-white/95 px-3 py-2 shadow-[0_18px_50px_rgba(249,115,22,0.18)] backdrop-blur-xl md:hidden">
         <div className="grid grid-cols-4 gap-2 text-center text-[11px] font-bold text-stone-600">
           <a href="#" className="flex flex-col items-center gap-1 rounded-full px-2 py-2 transition hover:bg-orange-50 hover:text-orange-700">
             <span className="text-base">🏠</span>
