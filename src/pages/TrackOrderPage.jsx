@@ -37,10 +37,11 @@ export default function TrackOrderPage() {
     } finally { setLoading(false); }
   }
   return (
-    <main className="min-h-screen bg-orange-50 px-4 py-10 text-stone-900">
+    <main className="sr-commerce min-h-screen bg-orange-50 px-4 py-10 text-stone-900">
       <div className="mx-auto max-w-2xl">
         <Link to="/" className="font-bold text-orange-800">← Back to store</Link>
-        <section className="mt-6 rounded-3xl bg-white p-6 shadow-sm sm:p-10">
+        <section className="sr-panel mt-6 rounded-3xl bg-white p-6 shadow-sm sm:p-10">
+          <p className="sr-kicker mb-3">Your delivery journey</p>
           <h1 className="text-3xl font-black">Track your order</h1>
           <p className="mt-3 text-stone-600">Enter your order ID and the phone number used during checkout.</p>
           <form onSubmit={track} className="mt-6 space-y-4">
@@ -54,7 +55,7 @@ export default function TrackOrderPage() {
             {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-red-700">{error}</p>}
           </form>
         </section>
-        {order && <section aria-live="polite" className="mt-6 rounded-3xl bg-white p-6 shadow-sm sm:p-10">
+        {order && <section aria-live="polite" className="sr-panel mt-6 rounded-3xl bg-white p-6 shadow-sm sm:p-10">
           <h2 className="text-2xl font-bold">Order status: {order.status}</h2>
           <p className="mt-3 break-all text-sm">{order.razorpayOrderId}</p>
           <p className="mt-2">Payment: {order.paymentStatus}</p>
