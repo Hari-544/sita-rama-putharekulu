@@ -317,13 +317,13 @@ function HeroSection(){
        <p>Delicate layers. Timeless recipes. Discover authentic handmade Putharekulu, freshly prepared for your sweetest moments.</p>
        <div className="sr-hero-actions"><a className="sr-primary" href="#shop">Explore sweets →</a><Link className="sr-secondary" to="/track-order">Track order</Link></div>
      </div>
-     <div className="sr-editorial-photo sr-original-hero"><img src={hero} alt="Sita Rama Putharekulu — authentic Atreyapuram style" width="960" height="720" fetchPriority="high"/><span>Handcrafted in Andhra Pradesh</span></div>
+     <div className="sr-editorial-photo sr-original-hero"><img src={hero} alt="Sita Rama Putharekulu — authentic Atreyapuram style" fetchPriority="high" decoding="async"/><span>Handcrafted in Andhra Pradesh</span></div>
    </div>
    <div className="sr-trust-strip"><span>✦ Freshly made to order</span><span>✦ Traditional recipes</span><span>✦ Secure payments</span></div>
  </section>;
 }
 
-function FeaturedSection(){return null;}
+
 
 function CategorySection({category,products,cartMap,onAdd,onDecrease}){
  return <section className="sr-collection"><h3>{category}</h3><div className="sr-product-grid">{products.map(product=><ProductCard key={product.id} product={product} quantity={cartMap.get(product.id)||0} onAdd={onAdd} onDecrease={onDecrease}/>)}</div></section>;
@@ -970,13 +970,7 @@ function HomePage() {
       />
 
       <main>
-        <FeaturedSection
-          products={featuredProducts}
-          loading={productsLoading}
-          cartMap={cartMap}
-          onAdd={addToCart}
-          onDecrease={decreaseQty}
-        />
+        
 
         <section id="shop" className="sr-shop scroll-mt-24">
             <>
@@ -1129,7 +1123,7 @@ function HomePage() {
         </div>
       </section>
 
-      <nav className="sr-mobile-nav fixed bottom-4 left-4 right-4 z-50 rounded-full border border-orange-100 bg-white/95 px-3 py-2 shadow-[0_18px_50px_rgba(249,115,22,0.18)] backdrop-blur-xl md:hidden">
+      <nav aria-label="Mobile shopping navigation" className="sr-mobile-nav fixed bottom-4 left-4 right-4 z-50 rounded-full border border-orange-100 bg-white/95 px-3 py-2 shadow-[0_18px_50px_rgba(249,115,22,0.18)] backdrop-blur-xl md:hidden">
         <div className="grid grid-cols-4 gap-2 text-center text-[11px] font-bold text-stone-600">
           <a href="#" className="flex flex-col items-center gap-1 rounded-full px-2 py-2 transition hover:bg-orange-50 hover:text-orange-700">
             <span className="text-base">🏠</span>
