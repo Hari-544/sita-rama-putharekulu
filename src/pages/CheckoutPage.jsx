@@ -152,7 +152,7 @@ function CheckoutPage() {
 
   return (
 
-    <div className="adaptive-section safe-bottom min-h-screen bg-[#fffaf5] px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+    <div className="sr-commerce adaptive-section safe-bottom min-h-screen bg-[#fffaf5] px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
 
       <div className="responsive-shell mx-auto">
 
@@ -171,11 +171,12 @@ function CheckoutPage() {
 
         </div>
 
+        <nav aria-label="Checkout progress" className="sr-steps"><Link to="/cart">Cart</Link><span aria-hidden="true">›</span><strong aria-current="step">Delivery &amp; payment</strong><span aria-hidden="true">›</span><span>Confirmation</span></nav>
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] xl:gap-8">
 
           {/* LEFT */}
 
-          <div className="panel-shell adaptive-card p-5 sm:p-6 lg:p-8">
+          <div className="sr-panel panel-shell adaptive-card p-5 sm:p-6 lg:p-8">
 
             <h2 className="text-2xl font-black text-stone-900 mb-6">
               Order Summary
@@ -307,7 +308,7 @@ function CheckoutPage() {
 
               <div>
 
-                <label className="block text-xs font-bold uppercase tracking-wider text-stone-700 mb-2">
+                <label htmlFor="name" className="block text-xs font-bold uppercase tracking-wider text-stone-700 mb-2">
                   Full Name
                 </label>
 
@@ -336,7 +337,7 @@ function CheckoutPage() {
 
               <div>
 
-                <label className="block text-xs font-bold uppercase tracking-wider text-stone-700 mb-2">
+                <label htmlFor="email" className="block text-xs font-bold uppercase tracking-wider text-stone-700 mb-2">
                   Email Address
                 </label>
 
@@ -365,7 +366,7 @@ function CheckoutPage() {
 
               <div>
 
-                <label className="block text-xs font-bold uppercase tracking-wider text-stone-700 mb-2">
+                <label htmlFor="phone" className="block text-xs font-bold uppercase tracking-wider text-stone-700 mb-2">
                   Phone Number
                 </label>
 
@@ -394,7 +395,7 @@ function CheckoutPage() {
 
               <div>
 
-                <label className="block text-xs font-bold uppercase tracking-wider text-stone-700 mb-2">
+                <label htmlFor="address" className="block text-xs font-bold uppercase tracking-wider text-stone-700 mb-2">
                   Complete Delivery Address
                 </label>
 
@@ -423,7 +424,7 @@ function CheckoutPage() {
 
               <div>
 
-                <label className="block text-xs font-bold uppercase tracking-wider text-stone-700 mb-2">
+                <label htmlFor="pincode" className="block text-xs font-bold uppercase tracking-wider text-stone-700 mb-2">
                   6-Digit Pincode
                 </label>
 
