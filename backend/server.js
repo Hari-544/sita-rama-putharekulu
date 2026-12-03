@@ -29,6 +29,7 @@ if (process.env.TRUST_PROXY_HOPS === "1") app.set("trust proxy", 1);
 const allowedOrigins = (process.env.ALLOWED_ORIGINS || "https://sita-rama-putharekulu.vercel.app,http://localhost:5173").split(",").map(v => v.trim());
 app.use(cors({ origin(origin, callback) { callback(null, !origin || allowedOrigins.includes(origin)); } }));
 app.use((req, res, next) => {
+  if (req.get("origin") && !allowedOrigins.includes(req.get("origin"))) return res.status(403).json({message:"Origin not allowed"});
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Referrer-Policy", "no-referrer");
   res.setHeader("Cache-Control", "no-store");
@@ -51,7 +52,7 @@ app.post("/api/payment/webhook", express.raw({type:"application/json",limit:"128
     const {db}=firebaseServices();
     if(!(await db.collection("paymentIntents").doc(id).get()).exists) return res.sendStatus(200);
     const [payment,order]=await Promise.all([razorpay.payments.fetch(pid),razorpay.orders.fetch(id)]);
-    if(!capturedPaymentMatches(payment,order)) return res.sendStatus(409);
+    if(payment.id!==pid || order.id!==id || !capturedPaymentMatches(payment,order)) return res.sendStatus(409);
     await finalizePayment(db,id,pid,payment);
     return res.sendStatus(200);
   } catch { return res.sendStatus(500); }
@@ -77,6 +78,7 @@ async function finalizePayment(db,id,pid,payment) {
       }
       const data = {...intent.data(),totalAmount:payment.amount/100,paymentStatus:"PAID",status:"Pending",razorpayPaymentId:pid,razorpayOrderId:id};
       tx.create(orderRef,{...data,createdAt:FieldValue.serverTimestamp()});
+      tx.update(intentRef,{completedAt:FieldValue.serverTimestamp(),paymentId:pid});
       return {fresh:true,data};
     });
     let emailSent = Boolean(result.data.emailSent);
@@ -118,7 +120,7 @@ app.post("/api/payment/verify", rateLimit({limit:30}), async (req,res) => {
   try {
     const {db} = firebaseServices();
     const [payment,order] = await Promise.all([razorpay.payments.fetch(pid),razorpay.orders.fetch(id)]);
-    if (!capturedPaymentMatches(payment,order)) return res.status(409).json({message:"Payment not captured or order mismatch"});
+    if (payment.id!==pid || order.id!==id || !capturedPaymentMatches(payment,order)) return res.status(409).json({message:"Payment not captured or order mismatch"});
     const {result,emailSent} = await finalizePayment(db,id,pid,payment);
     res.json({success:true,orderId:id,emailSent,subtotal:result.data.subtotal,handlingFee:result.data.handlingFee,finalTotal:result.data.finalTotal});
   } catch { res.status(500).json({message:"Verification incomplete. Contact support with your payment ID before retrying payment."}); }
@@ -138,7 +140,7 @@ app.post("/api/order/status-mail", rateLimit({limit:30}), requireAdmin, async (r
 });
 app.post("/api/order/track", rateLimit({limit:15}), async (req,res)=>{
   const {orderId,phone}=req.body || {};
-  if(typeof orderId!=="string" || !/^order_[A-Za-z0-9]+$/.test(orderId) || typeof phone!=="string" || !/^\d{10}$/.test(phone)) return res.sendStatus(400);
+  if(typeof orderId!=="string" || orderId.length>128 || !/^order_[A-Za-z0-9]+$/.test(orderId) || typeof phone!=="string" || !/^\d{10}$/.test(phone)) return res.sendStatus(400);
   try {
     const {db}=firebaseServices();
     const snapshot=await db.collection("orders").where("razorpayOrderId","==",orderId).limit(1).get();
