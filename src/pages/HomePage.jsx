@@ -317,7 +317,7 @@ function HeroSection(){
        <p>Delicate layers. Timeless recipes. Discover authentic handmade Putharekulu, freshly prepared for your sweetest moments.</p>
        <div className="sr-hero-actions"><a className="sr-primary" href="#shop">Explore sweets →</a><Link className="sr-secondary" to="/track-order">Track order</Link></div>
      </div>
-     <div className="sr-editorial-photo"><img src={storyImage} alt="Traditional Atreyapuram Putharekulu" width="960" height="720" fetchPriority="high"/><span>Handcrafted in Andhra Pradesh</span></div>
+     <div className="sr-editorial-photo sr-original-hero"><img src={hero} alt="Sita Rama Putharekulu — authentic Atreyapuram style" width="960" height="720" fetchPriority="high"/><span>Handcrafted in Andhra Pradesh</span></div>
    </div>
    <div className="sr-trust-strip"><span>✦ Freshly made to order</span><span>✦ Traditional recipes</span><span>✦ Secure payments</span></div>
  </section>;
@@ -739,7 +739,7 @@ function HomePage() {
   useEffect(() => {
     const cleanupPreload = setPreloadImage({
       id: "home-hero-preload",
-      href: storyImage,
+      href: hero,
       type: "image/jpeg",
     });
 
