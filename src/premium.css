@@ -1,0 +1,38 @@
+/* Phase 7: scoped presentation layer; no payment or data logic. */
+:root{--sr-ivory:#fff8ee;--sr-paper:#fffdf8;--sr-saffron:#a9470b;--sr-gold:#c99a42;--sr-brown:#48250f;--sr-ink:#211a16;--sr-line:#e8d9c4}
+.sr-store,.sr-commerce,.sr-admin{background:var(--sr-ivory);color:var(--sr-ink)}
+.sr-store .sr-header{background:#fffdf8;border-bottom:1px solid var(--sr-line);box-shadow:0 3px 16px #48250f0a}
+.sr-brand{font-family:Georgia,serif;font-weight:700;letter-spacing:.035em;color:var(--sr-brown)}
+.sr-store .sr-hero{background:#f5e8d5;padding-block:clamp(2.5rem,6vw,6rem)}
+.sr-hero>.sr-hero-inner{max-width:1320px}
+.sr-hero h1,.sr-section-title,.sr-commerce h1{font-family:Georgia,'Times New Roman',serif;font-weight:500;letter-spacing:-.035em;line-height:1.06;color:var(--sr-brown)}
+.sr-hero h1{font-size:clamp(2.8rem,6vw,5.6rem)}
+.sr-hero h1 span{color:var(--sr-saffron)}
+.sr-hero-photo{border:1px solid var(--sr-gold);border-radius:48% 48% 12px 12px;overflow:hidden;background:var(--sr-paper);padding:8px}
+.sr-hero-photo img{aspect-ratio:4/5;object-fit:cover;border-radius:inherit}
+.sr-kicker{font-size:.72rem;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--sr-saffron)}
+.sr-store .product-render-card{border:1px solid var(--sr-line);border-radius:20px;background:var(--sr-paper);box-shadow:0 6px 22px #48250f09}
+.sr-store .product-render-card h3{font-family:Georgia,serif;font-size:1.4rem;font-weight:600}
+.sr-store .product-render-card:hover{box-shadow:0 12px 28px #48250f15;transform:translateY(-3px)}
+.sr-store .btn-primary,.sr-commerce .btn-primary,.sr-admin .btn-primary,.sr-primary{background:var(--sr-saffron);color:white;border:1px solid var(--sr-saffron);box-shadow:none;border-radius:12px;min-height:46px}
+.sr-store .btn-secondary,.sr-commerce .btn-secondary,.sr-admin .btn-secondary,.sr-secondary{background:var(--sr-paper);color:var(--sr-brown);border:1px solid var(--sr-line);box-shadow:none;border-radius:12px;min-height:46px}
+.sr-primary,.sr-secondary{display:inline-flex;align-items:center;justify-content:center;padding:.8rem 1.35rem;font-weight:700;gap:.6rem}
+.sr-primary:hover,.sr-store .btn-primary:hover,.sr-commerce .btn-primary:hover,.sr-admin .btn-primary:hover{background:#843607;color:white}
+.sr-store .btn:disabled,.sr-commerce .btn:disabled,.sr-admin .btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.sr-commerce .panel-shell,.sr-commerce .sr-panel{background:var(--sr-paper);border:1px solid var(--sr-line);border-radius:22px;box-shadow:0 8px 32px #48250f0a}
+.sr-commerce h2{letter-spacing:-.025em;color:var(--sr-brown)}
+.sr-commerce input,.sr-commerce textarea{border-color:var(--sr-line);border-radius:12px;min-height:46px}
+.sr-commerce [aria-invalid=true]{border-color:#b91c1c}
+.sr-commerce .sr-steps{display:flex;flex-wrap:wrap;gap:.65rem;align-items:center;color:#755c49;font-size:.8rem;font-weight:600;margin-bottom:1.5rem}
+.sr-steps strong{color:var(--sr-saffron)}
+.sr-admin .sr-sidebar{background:#fffdf8;border-color:var(--sr-line);overflow-y:auto}
+.sr-admin .sr-admin-header{background:#fff8ee;border-color:var(--sr-line)}
+.sr-admin .sr-workspace{min-width:0}
+.sr-admin .sr-admin-nav button[aria-current=page]{background:var(--sr-brown);color:white}
+.sr-store :focus-visible,.sr-commerce :focus-visible,.sr-admin :focus-visible{outline:3px solid #b66c24;outline-offset:3px}
+.sr-store .sr-mobile-nav,.sr-admin .sr-mobile-nav{bottom:max(12px,env(safe-area-inset-bottom));border-color:var(--sr-line);border-radius:18px;background:#fffdf8;box-shadow:0 5px 24px #48250f20}
+.sr-store .sr-mobile-nav a,.sr-admin .sr-mobile-nav button{min-height:44px}
+@media(min-width:1024px){.sr-summary{position:sticky;top:1.5rem;align-self:start}}
+@media(max-width:767px){.sr-store{padding-bottom:90px}.sr-hero-photo{max-width:420px;margin-inline:auto}.sr-hero-photo img{aspect-ratio:5/4}.sr-commerce input,.sr-commerce textarea{font-size:16px}.sr-commerce .sr-panel{padding:1.15rem}.sr-admin{padding-bottom:90px}}
+@media(prefers-reduced-motion:no-preference){.sr-hero-inner,.sr-commerce .sr-panel{animation:sr-enter .35s ease-out both}@keyframes sr-enter{from{opacity:.7;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}}
+@media(prefers-reduced-motion:reduce){.sr-store *,.sr-commerce *,.sr-admin *{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
