@@ -132,9 +132,9 @@ function AdminDashboard() {
     `rounded-full px-3 py-2 text-[11px] font-black transition ${activeTab === key ? "bg-orange-600 text-white" : "bg-white text-orange-700 shadow-sm"}`;
 
   return (
-    <div className="safe-bottom-lg min-h-screen bg-[#fffaf5] text-stone-900">
+    <div className="sr-admin safe-bottom-lg min-h-screen bg-[#fffaf5] text-stone-900">
       <div className="responsive-shell mx-auto flex min-h-screen w-full max-w-[1600px] flex-col lg:flex-row">
-        <aside className="border-b border-orange-100 bg-white/95 p-4 shadow-sm backdrop-blur-xl lg:sticky lg:top-0 lg:h-screen lg:w-72 lg:border-b-0 lg:border-r lg:p-6">
+        <aside className="sr-sidebar border-b border-orange-100 bg-white/95 p-4 shadow-sm backdrop-blur-xl lg:sticky lg:top-0 lg:h-screen lg:w-72 lg:border-b-0 lg:border-r lg:p-6">
           <div className="mb-6">
             <p className="text-[11px] font-black uppercase tracking-[0.3em] text-orange-600">
               SR Admin Portal
@@ -147,20 +147,20 @@ function AdminDashboard() {
             </p>
           </div>
 
-          <nav className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
-            <button type="button" onClick={() => setActiveTab("overview")} className={sidebarButtonClass("overview")}>
+          <nav aria-label="Admin sections" className="sr-admin-nav grid grid-cols-2 gap-2 sm:grid-cols-2 lg:grid-cols-1">
+            <button type="button" onClick={() => setActiveTab("overview")} aria-current={activeTab === "overview" ? "page" : undefined} className={sidebarButtonClass("overview")}>
               <span className="block text-sm font-black">Overview</span>
               <span className="mt-1 block text-[11px] font-semibold text-inherit/70">Portal snapshot</span>
             </button>
-            <button type="button" onClick={() => setActiveTab("orders")} className={sidebarButtonClass("orders")}>
+            <button type="button" onClick={() => setActiveTab("orders")} aria-current={activeTab === "orders" ? "page" : undefined} className={sidebarButtonClass("orders")}>
               <span className="block text-sm font-black">Orders</span>
               <span className="mt-1 block text-[11px] font-semibold text-inherit/70">Delivery workflow</span>
             </button>
-            <button type="button" onClick={() => setActiveTab("products")} className={sidebarButtonClass("products")}>
+            <button type="button" onClick={() => setActiveTab("products")} aria-current={activeTab === "products" ? "page" : undefined} className={sidebarButtonClass("products")}>
               <span className="block text-sm font-black">Products</span>
               <span className="mt-1 block text-[11px] font-semibold text-inherit/70">Catalog control</span>
             </button>
-            <button type="button" onClick={() => setActiveTab("reviews")} className={sidebarButtonClass("reviews")}>
+            <button type="button" onClick={() => setActiveTab("reviews")} aria-current={activeTab === "reviews" ? "page" : undefined} className={sidebarButtonClass("reviews")}>
               <span className="block text-sm font-black">Reviews</span>
               <span className="mt-1 block text-[11px] font-semibold text-inherit/70">Moderate feedback</span>
             </button>
@@ -192,8 +192,8 @@ function AdminDashboard() {
           </div>
         </aside>
 
-        <main className="flex-1">
-          <header className="sticky top-0 z-20 border-b border-orange-100/80 bg-[#fffaf5]/90 px-4 py-4 backdrop-blur-xl sm:px-6 lg:px-8">
+        <main className="sr-workspace flex-1">
+          <header className="sr-admin-header sticky top-0 z-20 border-b border-orange-100/80 bg-[#fffaf5]/90 px-4 py-4 backdrop-blur-xl sm:px-6 lg:px-8">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="text-[11px] font-black uppercase tracking-[0.3em] text-orange-600">
@@ -239,7 +239,7 @@ function AdminDashboard() {
                     </span>
 
                     <h3 className="mt-4 text-3xl font-black tracking-tight text-stone-950 sm:text-4xl">
-                      Run the store from one clean workspace.
+                      Your store, at a glance.
                     </h3>
 
                     <p className="mt-4 max-w-2xl text-sm leading-7 text-stone-600 sm:text-base">
@@ -303,7 +303,7 @@ function AdminDashboard() {
         </main>
       </div>
 
-      <nav className="fixed bottom-4 left-4 right-4 z-40 rounded-full border border-orange-100 bg-white/95 px-3 py-2 shadow-[0_18px_50px_rgba(249,115,22,0.18)] backdrop-blur-xl lg:hidden">
+      <nav className="sr-mobile-nav fixed bottom-4 left-4 right-4 z-40 rounded-full border border-orange-100 bg-white/95 px-3 py-2 shadow-[0_18px_50px_rgba(249,115,22,0.18)] backdrop-blur-xl lg:hidden">
         <div className="grid grid-cols-4 gap-2 text-center text-[11px] font-bold text-stone-600">
           <button type="button" onClick={() => setActiveTab("overview")} className={`rounded-full px-2 py-2 transition ${activeTab === "overview" ? "bg-orange-50 text-orange-700" : "hover:bg-orange-50 hover:text-orange-700"}`}>
             Overview
