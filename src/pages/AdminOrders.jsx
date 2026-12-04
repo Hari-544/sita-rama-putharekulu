@@ -51,7 +51,7 @@ function AdminOrders({ embedded = false }) {
         if (!isMounted) return;
 
         const ordersData = snapshot.docs
-          .map((orderDoc) => ({ id: orderDoc.id, ...orderDoc.data() }))
+          .map((orderDoc) => ({ ...orderDoc.data(), id: orderDoc.id }))
           .sort((left, right) => {
             const leftTime = left.createdAt?.seconds || 0;
             const rightTime = right.createdAt?.seconds || 0;
@@ -92,11 +92,10 @@ function AdminOrders({ embedded = false }) {
         )
       );
 
+      if (order.paymentStatus !== "PAID") return;
       try {
         const statusMailPayload = {
-          customerName: order.customerName,
-          customerEmail: order.customerEmail,
-          orderId: order.razorpayOrderId || order.orderId || order.id,
+          orderId: order.id,
           status,
         };
 
@@ -138,10 +137,10 @@ function AdminOrders({ embedded = false }) {
   const filteredOrders = orders.filter((order) => {
     const query = search.toLowerCase();
     const name = order.customerName?.toLowerCase() || "";
-    const phone = order.phone || "";
+    const phone = String(order.phone ?? "");
     const email = order.customerEmail?.toLowerCase() || "";
     const orderId = order.razorpayOrderId?.toLowerCase() || order.id?.toLowerCase() || "";
-    return name.includes(query) || phone.includes(search) || email.includes(query) || orderId.includes(query);
+    return name.includes(query) || phone.includes(search) || email.includes(query) || orderId.includes(query) || order.id.toLowerCase().includes(query);
   });
 
   const totalRevenue = orders
@@ -193,7 +192,7 @@ function AdminOrders({ embedded = false }) {
         ) : (
           <div className="grid gap-6 xl:grid-cols-2">
             {filteredOrders.map((order) => {
-              const currentStatus = order.status || "Preparing";
+              const currentStatus = order.status || "Pending";
               const paymentStatus = order.paymentStatus || "PENDING";
 
               return (
@@ -260,6 +259,7 @@ function AdminOrders({ embedded = false }) {
                         <p className="font-black text-stone-950">Final Total: ₹{formatCurrency(order.finalTotal ?? order.totalAmount)}</p>
                         <p className="break-all">Payment ID: {order.razorpayPaymentId || "—"}</p>
                         <p className="break-all">Order ID: {order.razorpayOrderId || order.id}</p>
+                        {order.razorpayOrderId !== order.id && <p className="break-all">Record ID: {order.id}</p>}
                       </div>
                     </section>
                   </div>
@@ -322,6 +322,7 @@ function AdminOrders({ embedded = false }) {
                             <button
                               key={status}
                               type="button"
+                              disabled={paymentStatus !== "PAID" || isActive}
                               onClick={() => updateStatus(order, status)}
                               className={`rounded-2xl border px-3 py-3 text-xs font-black uppercase tracking-[0.14em] transition ${isActive ? STATUS_META[status] : "border-orange-100 bg-white text-stone-600 hover:border-orange-200 hover:bg-orange-50"}`}
                             >
