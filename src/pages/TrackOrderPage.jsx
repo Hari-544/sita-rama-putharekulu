@@ -20,7 +20,7 @@ export default function TrackOrderPage() {
     if (loading) return;
     setOrder(null);
     setError("");
-    if (!/^order_[A-Za-z0-9]+$/.test(orderId.trim())) return setError("Enter the Razorpay Order ID from your confirmation.");
+    if (!/^[A-Za-z0-9_-]{1,128}$/.test(orderId.trim())) return setError("Enter the order reference from your confirmation.");
     if (!/^\d{10}$/.test(phone)) return setError("Enter your 10-digit delivery phone number.");
     setLoading(true);
     try {
@@ -45,8 +45,8 @@ export default function TrackOrderPage() {
           <h1 className="text-3xl font-black">Track your order</h1>
           <p className="mt-3 text-stone-600">Enter your order ID and the phone number used during checkout.</p>
           <form onSubmit={track} className="mt-6 space-y-4">
-            <label className="block font-semibold">Razorpay Order ID
-              <input required disabled={loading} value={orderId} onChange={e=>{setOrderId(e.target.value);setOrder(null);}} maxLength={128} placeholder="order_..." className="mt-2 block w-full rounded-xl border border-stone-300 p-3" />
+            <label className="block font-semibold">Order reference
+              <input required disabled={loading} value={orderId} onChange={e=>{setOrderId(e.target.value);setOrder(null);}} maxLength={128} placeholder="Order ID or record ID" className="mt-2 block w-full rounded-xl border border-stone-300 p-3" />
             </label>
             <label className="block font-semibold">Delivery phone number
               <input required disabled={loading} type="tel" inputMode="numeric" pattern="[0-9]{10}" maxLength={10} value={phone} onChange={e=>{setPhone(e.target.value.replace(/\D/g,"").slice(0,10));setOrder(null);}} className="mt-2 block w-full rounded-xl border border-stone-300 p-3" placeholder="10-digit mobile number" />
@@ -61,14 +61,14 @@ export default function TrackOrderPage() {
           <p className="mt-2">Payment: {order.paymentStatus}</p>
           <p className="mt-2 font-bold">Total: {new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(order.totalAmount)}</p>
           {order.createdAt && <p className="mt-2">Placed: {new Date(order.createdAt).toLocaleString("en-IN")}</p>}
-          <ol className="mt-8">{steps.map((step,index)=>{
+          {order.paymentStatus === "PAID" && <ol className="mt-8">{steps.map((step,index)=>{
             const current=steps.indexOf(order.status);
             return <li key={step} aria-current={index===current?"step":undefined} className="relative flex min-h-16 items-start gap-4">
               {index<steps.length-1 && <span aria-hidden="true" className={"absolute left-4 top-8 h-8 w-0.5 "+(index<current?"bg-green-600":"bg-stone-200")} />}
               <span aria-hidden="true" className={"z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full "+(index<=current?"bg-green-700 text-white":"bg-stone-100 text-stone-500")}>{index<=current?"✓":index+1}</span>
               <div className="pt-1"><span className={index<=current?"font-bold text-green-800":"text-stone-500"}>{step}</span>{index===current && <p className="text-sm text-orange-700">Current status</p>}</div>
             </li>;
-          })}</ol>
+          })}</ol>}
           <p className="mt-4 text-sm text-stone-500">Select Track Order again to refresh the status.</p>
         </section>}
       </div>
