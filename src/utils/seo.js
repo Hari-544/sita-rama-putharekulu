@@ -212,6 +212,10 @@ export const setPreloadImage = ({ id, href, type = "image/jpeg" }) => {
     return () => {};
   }
 
+  if (typeof href !== "string" || !href.trim()) return () => {};
+  let url;
+  try { url = new URL(href, document.baseURI); } catch { return () => {}; }
+  if (!["http:", "https:"].includes(url.protocol)) return () => {};
   let node = document.getElementById(id);
 
   if (!node) {
@@ -221,10 +225,11 @@ export const setPreloadImage = ({ id, href, type = "image/jpeg" }) => {
     node.as = "image";
     node.type = type;
     node.fetchPriority = "high";
+    node.href = url.href;
     document.head.appendChild(node);
   }
 
-  node.setAttribute("href", href);
+  if (node.href !== url.href) node.href = url.href;
 
   return () => {
     node?.remove();
