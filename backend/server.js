@@ -1,5 +1,6 @@
 /* global process */
 import express from "express";
+import {normalizeLegacyPhone,uniqueOrder,existingPaidOrder,validOrderReference,findOrder} from "./utils/legacyOrders.js";
 import { rateLimit } from "./utils/rateLimit.js";
 import cors from "cors";
 import dotenv from "dotenv";
@@ -50,7 +51,7 @@ app.post("/api/payment/webhook", express.raw({type:"application/json",limit:"128
     const id=entity?.order_id, pid=entity?.id;
     if(typeof id!=="string" || typeof pid!=="string" || !/^order_[A-Za-z0-9]+$/.test(id) || !/^pay_[A-Za-z0-9]+$/.test(pid)) return res.sendStatus(400);
     const {db}=firebaseServices();
-    if(!(await db.collection("paymentIntents").doc(id).get()).exists) return res.sendStatus(200);
+    if(!(await db.collection("paymentIntents").doc(id).get()).exists && !(await findOrder(db,id))) { console.warn("[WEBHOOK] No matching intent or order"); return res.sendStatus(409); }
     const [payment,order]=await Promise.all([razorpay.payments.fetch(pid),razorpay.orders.fetch(id)]);
     if(payment.id!==pid || order.id!==id || !capturedPaymentMatches(payment,order)) return res.sendStatus(409);
     await finalizePayment(db,id,pid,payment);
@@ -70,12 +71,18 @@ async function finalizePayment(db,id,pid,payment) {
     const intentRef = db.collection("paymentIntents").doc(id);
     const orderRef = db.collection("orders").doc(id);
     const result = await db.runTransaction(async tx=>{
-      const [intent,existing] = await Promise.all([tx.get(intentRef),tx.get(orderRef)]);
-      if (!intent.exists || intent.data().amountPaise !== payment.amount) throw new Error("Intent mismatch");
-      if (existing.exists) {
-        if(existing.data().razorpayPaymentId !== pid) throw new Error("Payment mismatch");
+      const col=db.collection("orders");
+      const [intent,direct,byOrder,byPayment] = await Promise.all([
+        tx.get(intentRef),tx.get(orderRef),
+        tx.get(col.where("razorpayOrderId","==",id).limit(2)),
+        tx.get(col.where("razorpayPaymentId","==",pid).limit(2))
+      ]);
+      const existing=uniqueOrder([direct,...byOrder.docs,...byPayment.docs]);
+      if(existing) {
+        if(!existingPaidOrder(existing.data(),id,pid,payment.amount)) throw new Error("Existing order conflict");
         return {fresh:false,data:existing.data()};
       }
+      if (!intent.exists || intent.data().amountPaise !== payment.amount) throw new Error("Intent mismatch");
       const data = {...intent.data(),totalAmount:payment.amount/100,paymentStatus:"PAID",status:"Pending",razorpayPaymentId:pid,razorpayOrderId:id};
       tx.create(orderRef,{...data,createdAt:FieldValue.serverTimestamp()});
       tx.update(intentRef,{completedAt:FieldValue.serverTimestamp(),paymentId:pid});
@@ -130,9 +137,9 @@ app.post("/api/order/status-mail", rateLimit({limit:30}), requireAdmin, async (r
     const {orderId,status} = req.body;
     if(typeof orderId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(orderId) || !["Preparing","Packed","Shipped","Delivered"].includes(status)) return res.sendStatus(400);
     const {db}=firebaseServices();
-    const snapshot=await db.collection("orders").where("razorpayOrderId","==",orderId).limit(1).get();
-    if(snapshot.empty) return res.sendStatus(404);
-    const order=snapshot.docs[0].data();
+    const match=await findOrder(db,orderId);
+    if(!match) return res.sendStatus(404);
+    const order=match.data();
     if(order.status!==status || order.paymentStatus!=="PAID") return res.sendStatus(409);
     await sendStatusMail({customerName:order.customerName,customerEmail:order.customerEmail,orderId,status});
     res.json({success:true});
@@ -140,13 +147,13 @@ app.post("/api/order/status-mail", rateLimit({limit:30}), requireAdmin, async (r
 });
 app.post("/api/order/track", rateLimit({limit:15}), async (req,res)=>{
   const {orderId,phone}=req.body || {};
-  if(typeof orderId!=="string" || orderId.length>128 || !/^order_[A-Za-z0-9]+$/.test(orderId) || typeof phone!=="string" || !/^\d{10}$/.test(phone)) return res.sendStatus(400);
+  if(!validOrderReference(orderId) || typeof phone!=="string" || !normalizeLegacyPhone(phone)) return res.sendStatus(400);
   try {
     const {db}=firebaseServices();
-    const snapshot=await db.collection("orders").where("razorpayOrderId","==",orderId).limit(1).get();
-    const data=snapshot.docs[0]?.data();
-    if(!data || data.phone!==phone) return res.sendStatus(404);
-    res.json({razorpayOrderId:orderId,status:data.status,paymentStatus:data.paymentStatus,totalAmount:data.totalAmount,createdAt:data.createdAt?.toDate()?.toISOString() || null});
+    const match=await findOrder(db,orderId);
+    const data=match?.data();
+    if(!data || normalizeLegacyPhone(data.phone)!==normalizeLegacyPhone(phone)) return res.sendStatus(404);
+    res.json({razorpayOrderId:data.razorpayOrderId || match.id,status:data.status || "Pending",paymentStatus:data.paymentStatus,totalAmount:data.totalAmount,createdAt:data.createdAt?.toDate?.()?.toISOString() || null});
   } catch { res.sendStatus(500); }
 });
 app.use((err,req,res,next)=>{ if(res.headersSent) return next(err); res.status(err.status===413?413:err.status===400?400:500).json({message:"Unable to process request"}); });
