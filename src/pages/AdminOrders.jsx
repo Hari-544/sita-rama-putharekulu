@@ -3,6 +3,8 @@ import { collection, doc, getDocs, updateDoc } from "firebase/firestore";
 
 import { db, auth } from "../firebase";
 
+import { fulfillmentStatus } from "../../backend/services/rtcPickup.js";
+
 const STATUS_OPTIONS = ["Preparing", "Packed", "Shipped", "Delivered"];
 
 const STATUS_META = {
@@ -244,8 +246,15 @@ function AdminOrders({ embedded = false }) {
                         <p className="font-black text-stone-950">{order.customerName || "—"}</p>
                         <p>Phone: {order.phone || "—"}</p>
                         <p>Email: {order.customerEmail || "—"}</p>
-                        <p>Address: {order.address || "—"}</p>
-                        <p>Pincode: {order.pincode || "—"}</p>
+                        {order.pickup ? <>
+                          <p>Dispatch from: {order.pickup.origin}</p>
+                          <p>RTC pickup: {order.pickup.destination}</p>
+                          <p>Customer address: {order.address || "—"}</p>
+                          <p>Pincode: {order.pincode || "—"}</p>
+                        </> : <>
+                          <p>Address: {order.address || "—"}</p>
+                          <p>Pincode: {order.pincode || "—"}</p>
+                        </>}
                       </div>
                     </section>
 
@@ -305,7 +314,7 @@ function AdminOrders({ embedded = false }) {
                             Delivery Status
                           </p>
                           <p className="mt-1 text-sm text-stone-500">
-                            Current status: <span className="font-black text-stone-900">{currentStatus}</span>
+                            Current status: <span className="font-black text-stone-900">{fulfillmentStatus(currentStatus, order.pickup)}</span>
                           </p>
                         </div>
 
@@ -326,7 +335,7 @@ function AdminOrders({ embedded = false }) {
                               onClick={() => updateStatus(order, status)}
                               className={`rounded-2xl border px-3 py-3 text-xs font-black uppercase tracking-[0.14em] transition ${isActive ? STATUS_META[status] : "border-orange-100 bg-white text-stone-600 hover:border-orange-200 hover:bg-orange-50"}`}
                             >
-                              {status}
+                              {fulfillmentStatus(status, order.pickup)}
                             </button>
                           );
                         })}

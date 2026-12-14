@@ -10,6 +10,9 @@ import {
 import { setSeoMeta } from "../utils/seo";
 
 import { deliveryErrors, digits } from "../utils/checkoutValidation";
+import { RTC_PICKUP_ROUTE, RTC_PICKUP_STATES } from "../../backend/services/rtcPickup.js";
+
+const rtcPickupOnly = import.meta.env.VITE_RTC_PICKUP_ONLY === "true";
 
 function CheckoutPage() {
   const navigate = useNavigate();
@@ -55,13 +58,15 @@ function CheckoutPage() {
       phone: "",
       address: "",
       pincode: "",
+      pickupRouteId: "",
     });
 
+  const [pickupState, setPickupState] = useState("");
   const [touched, setTouched] = useState({});
   const [paymentError, setPaymentError] = useState("");
   const [verificationPending, setVerificationPending] = useState(false);
   const busy = useRef(false);
-  const errors = deliveryErrors(customer);
+  const errors = deliveryErrors(customer, { rtcPickupOnly });
   const valid = Object.keys(errors).length === 0;
   const release = () => { busy.current = false; setProcessing(false); };
   const API_BASE =
@@ -107,11 +112,17 @@ function CheckoutPage() {
     let verifying = false;
     try {
       const key = import.meta.env.VITE_RAZORPAY_KEY || import.meta.env.VITE_RAZORPAY_KEY_ID;
-      if (!key || (import.meta.env.DEV && !key.startsWith("rzp_test_"))) throw new Error("Payment configuration is unavailable or unsafe for local testing.");
+      if (rtcPickupOnly && !import.meta.env.VITE_API_BASE) throw new Error("RTC pickup checkout needs an explicit staging API.");
+      if (!key || ((rtcPickupOnly || import.meta.env.DEV) && !key.startsWith("rzp_test_"))) throw new Error("Payment configuration is unavailable or unsafe for local testing.");
       await loadRazorpay();
       const orderResponse = await fetch(API_BASE + "/api/payment/create-order", {
         method:"POST", headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({items:cart.map(item=>({id:String(item.id),quantity:item.quantity})),customer})
+        body:JSON.stringify({
+          items:cart.map(item=>({id:String(item.id),quantity:item.quantity})),
+          customer:rtcPickupOnly
+            ? customer
+            : {name:customer.name,email:customer.email,phone:customer.phone,address:customer.address,pincode:customer.pincode}
+        })
       });
       const order = await parseResponseJson(orderResponse);
       if (!orderResponse.ok || !order?.id || !order?.amount) throw new Error(order?.message || "Unable to create payment order.");
@@ -132,7 +143,7 @@ function CheckoutPage() {
             if (!verifyResponse.ok || !data?.success) throw new Error("Verification incomplete");
             if (!buyNow) localStorage.removeItem("cart");
             setCart([]);
-            navigate("/success",{replace:true,state:{orderId:response.razorpay_order_id,amount:data.finalTotal,subtotal:data.subtotal,handlingFee:data.handlingFee,finalTotal:data.finalTotal,customerName:customer.name.trim(),emailSent:Boolean(data.emailSent)}});
+            navigate("/success",{replace:true,state:{orderId:response.razorpay_order_id,amount:data.finalTotal,subtotal:data.subtotal,handlingFee:data.handlingFee,finalTotal:data.finalTotal,customerName:customer.name.trim(),emailSent:Boolean(data.emailSent),pickup:data.pickup}});
           } catch {
             setVerificationPending(true);
             setPaymentError("Payment confirmation is incomplete. Do not pay again. Contact support with payment ID " + response.razorpay_payment_id);
@@ -171,7 +182,7 @@ function CheckoutPage() {
 
         </div>
 
-        <nav aria-label="Checkout progress" className="sr-steps"><Link to="/cart">Cart</Link><span aria-hidden="true">›</span><strong aria-current="step">Delivery &amp; payment</strong><span aria-hidden="true">›</span><span>Confirmation</span></nav>
+        <nav aria-label="Checkout progress" className="sr-steps"><Link to="/cart">Cart</Link><span aria-hidden="true">›</span><strong aria-current="step">{rtcPickupOnly ? "Pickup & payment" : "Delivery & payment"}</strong><span aria-hidden="true">›</span><span>Confirmation</span></nav>
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] xl:gap-8">
 
           {/* LEFT */}
@@ -301,7 +312,7 @@ function CheckoutPage() {
           <div className="panel-shell adaptive-card p-5 sm:p-6 lg:p-8">
 
             <h2 className="text-2xl font-black text-stone-900 mb-6">
-              Delivery Details
+              {rtcPickupOnly ? "Contact & Pickup Details" : "Delivery Details"}
             </h2>
 
             <div className="space-y-5">
@@ -393,10 +404,47 @@ function CheckoutPage() {
 
               </div>
 
+              {rtcPickupOnly && (
+                <div className="rounded-2xl bg-orange-50 p-4 text-stone-800">
+                  <label htmlFor="pickup-state" className="block text-sm font-bold">Pickup state</label>
+                  <select
+                    id="pickup-state"
+                    disabled={processing}
+                    value={pickupState}
+                    onChange={e => {setPickupState(e.target.value);setCustomer(old => ({...old,pickupRouteId:""}));}}
+                    className="mb-3 mt-2 w-full rounded-xl border border-orange-200 bg-white p-3"
+                  >
+                    <option value="">Choose a pickup state</option>
+                    {RTC_PICKUP_STATES.map(state => <option key={state} value={state}>{state}</option>)}
+                  </select>
+                  {pickupState === RTC_PICKUP_ROUTE.state && <>
+                  <label htmlFor="pickup-route" className="block text-sm font-bold">RTC pickup destination</label>
+                  <select
+                    id="pickup-route"
+                    disabled={processing}
+                    required
+                    value={customer.pickupRouteId}
+                    onChange={e => setCustomer(old => ({...old,pickupRouteId:e.target.value}))}
+                    className="mt-2 w-full rounded-xl border border-orange-200 bg-white p-3"
+                    aria-describedby="pickup-instructions"
+                  >
+                    <option value="">Choose your pickup counter</option>
+                    <option value={RTC_PICKUP_ROUTE.id}>{RTC_PICKUP_ROUTE.destination}</option>
+                  </select>
+                  </>}
+                  {pickupState === "Telangana" && <p role="status" className="mt-2 text-sm">
+                    No Telangana pickup counters are available for payment yet. Contact us to ask about your nearest counter.
+                  </p>}
+                  <p id="pickup-instructions" className="mt-2 text-sm">
+                    We send parcels from {RTC_PICKUP_ROUTE.origin}. The address below is for your order record, not doorstep delivery.
+                    Wait for pickup instructions before heading to the counter.
+                  </p>
+                </div>
+              )}
               <div>
 
                 <label htmlFor="address" className="block text-xs font-bold uppercase tracking-wider text-stone-700 mb-2">
-                  Complete Delivery Address
+                  {rtcPickupOnly ? "Your Address (not the pickup location)" : "Complete Delivery Address"}
                 </label>
 
                 <textarea
@@ -453,7 +501,7 @@ function CheckoutPage() {
               </div>
 
               {paymentError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-red-700">{paymentError}</p>}
-              {!valid && <p className="text-sm text-stone-600">Complete all delivery details to enable payment.</p>}
+              {!valid && <p className="text-sm text-stone-600">{rtcPickupOnly ? "Fill in your contact details and address, then choose an RTC pickup counter to enable payment." : "Complete all delivery details to enable payment."}</p>}
               <button
                 onClick={handlePayment}
                 disabled={processing || !valid || !cart.length || verificationPending}

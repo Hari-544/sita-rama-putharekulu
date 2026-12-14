@@ -6,6 +6,8 @@ import {
 } from "../utils/image";
 import { setSeoMeta } from "../utils/seo";
 
+const rtcPickupOnly = import.meta.env.VITE_RTC_PICKUP_ONLY === "true";
+
 function CartPage() {
 
   useEffect(() => {
@@ -348,11 +350,11 @@ function CartPage() {
                 <div className="flex items-center justify-between">
 
                   <span className="text-stone-500">
-                    Delivery
+                    {rtcPickupOnly ? "Fulfillment" : "Delivery"}
                   </span>
 
                   <span className="font-black text-green-600">
-                    FREE
+                    {rtcPickupOnly ? "RTC pickup" : "FREE"}
                   </span>
 
                 </div>
@@ -418,7 +420,7 @@ function CartPage() {
                   </p>
 
                   <p className="mt-2 text-xs font-bold text-stone-700">
-                    Fast Delivery
+                    {rtcPickupOnly ? "RTC Parcel Pickup" : "Fast Delivery"}
                   </p>
 
                 </div>

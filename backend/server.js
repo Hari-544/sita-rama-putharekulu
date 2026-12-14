@@ -8,6 +8,7 @@ import Razorpay from "razorpay";
 import { firebaseServices, requireAdmin } from "./services/firebaseAdmin.js";
 import { quoteCart } from "./services/pricing.js";
 import { validateCustomer } from "./services/customer.js";
+import { pickupForOrder } from "./services/rtcPickup.js";
 import { FieldValue } from "firebase-admin/firestore";
 import { randomUUID, createHmac, timingSafeEqual } from "node:crypto";
 import { validSignature, capturedPaymentMatches } from "./utils/paymentSecurity.js";
@@ -24,6 +25,7 @@ dotenv.config({
 });
 
 const app = express();
+const rtcPickupOnly = process.env.RTC_PICKUP_ONLY === "true";
 
 app.disable("x-powered-by");
 if (process.env.TRUST_PROXY_HOPS === "1") app.set("trust proxy", 1);
@@ -90,7 +92,7 @@ async function finalizePayment(db,id,pid,payment) {
     });
     let emailSent = Boolean(result.data.emailSent);
     if(result.fresh) {
-      try { emailSent = Boolean(await sendOrderMail({customerName:result.data.customerName,customerEmail:result.data.customerEmail,orderId:id,amount:result.data.finalTotal})); } catch { /* order remains paid */ }
+      try { emailSent = Boolean(await sendOrderMail({customerName:result.data.customerName,customerEmail:result.data.customerEmail,orderId:id,amount:result.data.finalTotal,pickup:pickupForOrder(result.data)})); } catch { /* order remains paid */ }
       if(emailSent) await orderRef.update({emailSent:true}).catch(()=>{});
     }
 
@@ -104,12 +106,15 @@ app.get("/", (req, res) => {
 });
 
 app.post("/api/payment/create-order", rateLimit({limit:10}), async (req,res) => {
+  if (rtcPickupOnly && !process.env.RAZORPAY_KEY_ID?.startsWith("rzp_test_")) {
+    return res.status(503).json({message:"RTC pickup is only enabled for test payments."});
+  }
   let customer, items;
   try {
-    customer = validateCustomer(req.body.customer);
+    customer = validateCustomer(req.body.customer,{rtcPickupOnly});
     items = req.body.items;
     if (!Array.isArray(items) || !items.length || items.length > 50 || items.some(x=>!x || typeof x.id !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(x.id))) throw new Error();
-  } catch { return res.status(400).json({message:"Invalid cart or delivery details"}); }
+  } catch { return res.status(400).json({message:rtcPickupOnly?"Check your cart, address and RTC pickup selection.":"Invalid cart or delivery details"}); }
   try {
     const {db} = firebaseServices();
     const docs = await db.getAll(...[...new Set(items.map(x=>x.id))].map(id=>db.collection("products").doc(id)));
@@ -129,7 +134,7 @@ app.post("/api/payment/verify", rateLimit({limit:30}), async (req,res) => {
     const [payment,order] = await Promise.all([razorpay.payments.fetch(pid),razorpay.orders.fetch(id)]);
     if (payment.id!==pid || order.id!==id || !capturedPaymentMatches(payment,order)) return res.status(409).json({message:"Payment not captured or order mismatch"});
     const {result,emailSent} = await finalizePayment(db,id,pid,payment);
-    res.json({success:true,orderId:id,emailSent,subtotal:result.data.subtotal,handlingFee:result.data.handlingFee,finalTotal:result.data.finalTotal});
+    res.json({success:true,orderId:id,emailSent,pickup:pickupForOrder(result.data),subtotal:result.data.subtotal,handlingFee:result.data.handlingFee,finalTotal:result.data.finalTotal});
   } catch { res.status(500).json({message:"Verification incomplete. Contact support with your payment ID before retrying payment."}); }
 });
 app.post("/api/order/status-mail", rateLimit({limit:30}), requireAdmin, async (req,res)=>{
@@ -141,7 +146,7 @@ app.post("/api/order/status-mail", rateLimit({limit:30}), requireAdmin, async (r
     if(!match) return res.sendStatus(404);
     const order=match.data();
     if(order.status!==status || order.paymentStatus!=="PAID") return res.sendStatus(409);
-    await sendStatusMail({customerName:order.customerName,customerEmail:order.customerEmail,orderId,status});
+    await sendStatusMail({customerName:order.customerName,customerEmail:order.customerEmail,orderId,status,pickup:pickupForOrder(order)});
     res.json({success:true});
   } catch { res.status(500).json({message:"Status notification failed"}); }
 });
@@ -153,7 +158,7 @@ app.post("/api/order/track", rateLimit({limit:15}), async (req,res)=>{
     const match=await findOrder(db,orderId);
     const data=match?.data();
     if(!data || normalizeLegacyPhone(data.phone)!==normalizeLegacyPhone(phone)) return res.sendStatus(404);
-    res.json({razorpayOrderId:data.razorpayOrderId || match.id,status:data.status || "Pending",paymentStatus:data.paymentStatus,totalAmount:data.totalAmount,createdAt:data.createdAt?.toDate?.()?.toISOString() || null});
+    res.json({razorpayOrderId:data.razorpayOrderId || match.id,status:data.status || "Pending",paymentStatus:data.paymentStatus,totalAmount:data.totalAmount,pickup:pickupForOrder(data),createdAt:data.createdAt?.toDate?.()?.toISOString() || null});
   } catch { res.sendStatus(500); }
 });
 app.use((err,req,res,next)=>{ if(res.headersSent) return next(err); res.status(err.status===413?413:err.status===400?400:500).json({message:"Unable to process request"}); });

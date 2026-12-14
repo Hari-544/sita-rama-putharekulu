@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { setSeoMeta } from "../utils/seo";
+import { fulfillmentStatus } from "../../backend/services/rtcPickup.js";
 
 const steps = ["Pending", "Preparing", "Packed", "Shipped", "Delivered"];
 const api = import.meta.env.VITE_API_BASE || (import.meta.env.DEV ? "http://localhost:5000" : "https://sita-rama-backend.onrender.com");
@@ -56,7 +57,11 @@ export default function TrackOrderPage() {
           </form>
         </section>
         {order && <section aria-live="polite" className="sr-panel mt-6 rounded-3xl bg-white p-6 shadow-sm sm:p-10">
-          <h2 className="text-2xl font-bold">Order status: {order.status}</h2>
+          <h2 className="text-2xl font-bold">Order status: {fulfillmentStatus(order.status, order.pickup)}</h2>
+          {order.pickup && <div className="mt-3 rounded-xl bg-orange-50 p-4">
+            <p className="font-semibold">RTC pickup: {order.pickup.destination}</p>
+            {order.status !== "Delivered" && <p>Wait for pickup instructions before going to the counter.</p>}
+          </div>}
           <p className="mt-3 break-all text-sm">{order.razorpayOrderId}</p>
           <p className="mt-2">Payment: {order.paymentStatus}</p>
           <p className="mt-2 font-bold">Total: {new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(order.totalAmount)}</p>
@@ -66,7 +71,7 @@ export default function TrackOrderPage() {
             return <li key={step} aria-current={index===current?"step":undefined} className="relative flex min-h-16 items-start gap-4">
               {index<steps.length-1 && <span aria-hidden="true" className={"absolute left-4 top-8 h-8 w-0.5 "+(index<current?"bg-green-600":"bg-stone-200")} />}
               <span aria-hidden="true" className={"z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full "+(index<=current?"bg-green-700 text-white":"bg-stone-100 text-stone-500")}>{index<=current?"✓":index+1}</span>
-              <div className="pt-1"><span className={index<=current?"font-bold text-green-800":"text-stone-500"}>{step}</span>{index===current && <p className="text-sm text-orange-700">Current status</p>}</div>
+              <div className="pt-1"><span className={index<=current?"font-bold text-green-800":"text-stone-500"}>{fulfillmentStatus(step, order.pickup)}</span>{index===current && <p className="text-sm text-orange-700">Current status</p>}</div>
             </li>;
           })}</ol>}
           <p className="mt-4 text-sm text-stone-500">Select Track Order again to refresh the status.</p>

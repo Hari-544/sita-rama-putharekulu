@@ -121,12 +121,18 @@ function SuccessPage() {
               {paymentDetails.customerName || "Valued Customer"}
             </p>
 
+            {paymentDetails.pickup && <p><span className="font-semibold text-orange-900">RTC pickup:</span>{" "}
+              {paymentDetails.pickup.origin} → {paymentDetails.pickup.destination}
+            </p>}
+
             <p>
               Your confirmation email {paymentDetails.emailSent ? "has been sent." : "is being processed."}
             </p>
 
             <p>
-              Please use your Order ID when checking your delivery status on the Track Order page.
+              {paymentDetails.pickup
+                ? "This order is for parcel-counter pickup, not doorstep delivery. Wait for pickup instructions before going to the counter."
+                : "Please use your Order ID when checking your delivery status on the Track Order page."}
             </p>
           </div>
         </div>

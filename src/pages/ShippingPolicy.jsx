@@ -2,6 +2,8 @@ import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { setSeoMeta } from "../utils/seo";
 
+const rtcPickupOnly = import.meta.env.VITE_RTC_PICKUP_ONLY === "true";
+
 function ShippingPolicy() {
   useEffect(() => {
     setSeoMeta({
@@ -28,9 +30,10 @@ function ShippingPolicy() {
         </h1>
 
         <p className="fluid-body text-gray-700">
-          Orders are freshly prepared after confirmation. Delivery usually takes
-          2-5 working days depending on the location. We currently deliver
-          across Andhra Pradesh and Telangana.
+          Orders are freshly prepared after confirmation. {rtcPickupOnly
+            ? "Orders are sent from Ravulapalem to the RTC parcel counter shown in checkout. A customer address is required for the order record, but we do not deliver to that address. Wait for pickup instructions before going to the counter."
+            : <>Delivery usually takes 2-5 working days depending on the location. We currently deliver
+          across Andhra Pradesh and Telangana.</>}
         </p>
       </article>
     </main>
