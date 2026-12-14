@@ -6,6 +6,8 @@ import {
 } from "../utils/image";
 import { setSeoMeta } from "../utils/seo";
 
+const rtcPickupOnly = import.meta.env.VITE_RTC_PICKUP_ONLY === "true";
+
 function CartPage() {
 
   useEffect(() => {
@@ -103,7 +105,7 @@ function CartPage() {
 
   return (
 
-    <div className="adaptive-section safe-bottom min-h-screen bg-[#fffaf5] px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+    <div className="sr-commerce adaptive-section safe-bottom min-h-screen bg-[#fffaf5] px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
 
       <div className="responsive-shell mx-auto">
 
@@ -186,7 +188,7 @@ function CartPage() {
 
                 <div
                   key={item.id}
-                  className="flex flex-col gap-5 rounded-[32px] border border-orange-100 bg-white p-4 shadow-[0_10px_35px_rgba(249,115,22,0.06)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_20px_45px_rgba(249,115,22,0.12)] sm:flex-row sm:p-5"
+                  className="sr-panel flex flex-col gap-5 rounded-[32px] border border-orange-100 bg-white p-4 shadow-[0_10px_35px_rgba(249,115,22,0.06)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_20px_45px_rgba(249,115,22,0.12)] sm:flex-row sm:p-5"
                 >
 
                   {/* IMAGE */}
@@ -196,7 +198,7 @@ function CartPage() {
                     <div className="fluid-image-frame w-full overflow-hidden rounded-[24px] bg-white">
                       <img
                         src={optimizeCloudinaryImage(
-                          item.image,
+                          item.image || "/product-placeholder.svg",
                           420
                         )}
                         srcSet={cloudinarySrcSet(
@@ -204,6 +206,7 @@ function CartPage() {
                           [240, 360, 480]
                         )}
                         sizes="(min-width: 640px) 14rem, 100vw"
+                        onError={e=>{e.currentTarget.removeAttribute("srcset");if(!e.currentTarget.src.endsWith("/product-placeholder.svg"))e.currentTarget.src="/product-placeholder.svg";}}
                         alt={item.name}
                         loading="lazy"
                         decoding="async"
@@ -320,7 +323,7 @@ function CartPage() {
 
             {/* SUMMARY */}
 
-            <div className="h-fit rounded-[32px] border border-orange-100 bg-white p-7 shadow-[0_10px_35px_rgba(249,115,22,0.06)]">
+            <div className="sr-panel sr-summary h-fit rounded-[32px] border border-orange-100 bg-white p-7 shadow-[0_10px_35px_rgba(249,115,22,0.06)]">
 
               <p className="text-xs font-black uppercase tracking-[0.28em] text-orange-600">
                 Order Summary
@@ -347,11 +350,11 @@ function CartPage() {
                 <div className="flex items-center justify-between">
 
                   <span className="text-stone-500">
-                    Delivery
+                    {rtcPickupOnly ? "Fulfillment" : "Delivery"}
                   </span>
 
                   <span className="font-black text-green-600">
-                    FREE
+                    {rtcPickupOnly ? "RTC pickup" : "FREE"}
                   </span>
 
                 </div>
@@ -417,7 +420,7 @@ function CartPage() {
                   </p>
 
                   <p className="mt-2 text-xs font-bold text-stone-700">
-                    Fast Delivery
+                    {rtcPickupOnly ? "RTC Parcel Pickup" : "Fast Delivery"}
                   </p>
 
                 </div>

@@ -7,7 +7,7 @@ import {
   useState,
 } from "react";
 import { Link } from "react-router-dom";
-import { collection, getDocs, query, where } from "firebase/firestore";
+import { collection, getDocs } from "firebase/firestore";
 
 import Footer from "../components/Footer";
 import hero from "../assets/premiumHero.jpg";
@@ -47,8 +47,8 @@ const formatPrice = (value) => {
 };
 
 const normalizeCategory = (value) => {
-  if (!value) return "Uncategorized";
-  return String(value).trim() || "Uncategorized";
+  if (!value) return "Traditional Putharekulu";
+  return String(value).trim() || "Traditional Putharekulu";
 };
 
 const toMillis = (value) => {
@@ -237,7 +237,7 @@ function SectionHeading({ eyebrow, title, description, action }) {
           {eyebrow}
         </span>
 
-        <h2 className="mt-4 text-[clamp(1.95rem,4vw,3.8rem)] font-black leading-[0.95] tracking-tight text-stone-950">
+        <h2 className="sr-section-title mt-4 text-[clamp(1.95rem,4vw,3.8rem)] font-black leading-[0.95] tracking-tight text-stone-950">
           {title}
         </h2>
 
@@ -288,408 +288,45 @@ function ProductSkeletonCard() {
   );
 }
 
-const ProductCard = memo(function ProductCard({ product, quantity, onAdd, onDecrease, compact = false }) {
-  const inStock = product.stock !== false;
-  const isFeatured = Boolean(product.featured);
-  const category = normalizeCategory(product.category);
-  const imageSrc = optimizeCloudinarySquareImage(product.image || hero, compact ? 480 : 600);
-  const sizeText = product.sizes || product.description || "Small & Big Size";
-
-  return (
-    <article
-      className={`product-render-card group relative w-full overflow-hidden rounded-[30px] border border-orange-100 bg-white shadow-[0_10px_35px_rgba(249,115,22,0.08)] transition-all duration-500 hover:-translate-y-2 hover:shadow-[0_25px_60px_rgba(249,115,22,0.18)] ${compact ? "h-full" : ""}`}
-    >
-      <div className="absolute inset-0 bg-gradient-to-br from-orange-50/70 via-white to-amber-50/50" />
-      <div className="absolute -right-14 -top-14 h-36 w-36 rounded-full bg-orange-200/30 blur-3xl transition duration-500 group-hover:scale-110" />
-
-      <div className={`relative ${compact ? "p-4 sm:p-5" : "p-4 sm:p-5"}`}>
-        <div className={`absolute left-4 top-4 z-20 flex flex-wrap gap-2 ${compact ? "right-4" : ""}`}>
-          {isFeatured ? (
-            <span className="rounded-full bg-linear-to-r from-orange-500 to-amber-500 px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.18em] text-white shadow-lg shadow-orange-200 sm:px-4 sm:text-[11px]">
-              Featured
-            </span>
-          ) : null}
-
-          <span className="rounded-full border border-orange-100 bg-white/90 px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.2em] text-orange-700 shadow-sm backdrop-blur-xl">
-            Handmade
-          </span>
-
-          <span className="rounded-full border border-orange-100 bg-white/90 px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.2em] text-orange-700 shadow-sm backdrop-blur-xl">
-            Pure Ghee
-          </span>
-
-          {!inStock ? (
-            <span className="rounded-full border border-red-200 bg-red-50 px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.2em] text-red-700 shadow-sm">
-              Out of Stock
-            </span>
-          ) : null}
-        </div>
-
-        <button
-          type="button"
-          className="absolute right-4 top-4 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-orange-500 shadow-lg backdrop-blur-md transition hover:scale-110"
-        >
-          ❤
-        </button>
-
-        <div className={`relative bg-linear-to-b from-orange-50 to-white ${compact ? "p-4" : "p-4"}`}>
-          <div className="aspect-square overflow-hidden rounded-[24px] bg-white">
-            <img
-              src={imageSrc}
-              srcSet={cloudinarySquareSrcSet(
-                product.image,
-                compact
-                  ? [320, 420, 560]
-                  : [480, 600, 768]
-              )}
-              sizes={compact
-                ? "(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 82vw"
-                : "(min-width: 1024px) 33vw, 100vw"}
-              alt={product.name || "Premium product"}
-              loading="lazy"
-              decoding="async"
-              draggable="false"
-              width="560"
-              height="560"
-              className={`h-full w-full object-cover transition-transform duration-700 ${compact ? "group-hover:scale-105" : "group-hover:scale-110"}` }
-            />
-          </div>
-        </div>
-
-        <div className={`${compact ? "space-y-4 p-5" : "space-y-5 p-5"}`}>
-          <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0">
-              <h3 className={`font-black leading-tight text-stone-900 transition-colors duration-300 group-hover:text-orange-600 ${compact ? "text-[1.08rem] sm:text-[1.18rem]" : "text-[1.25rem]"}`}>
-                {product.name || "Premium Putharekulu"}
-              </h3>
-
-              <p className={`mt-2 leading-6 text-stone-500 ${compact ? "text-[0.82rem] sm:text-[0.95rem]" : "text-sm"}`}>
-                {sizeText}
-              </p>
-            </div>
-
-            <div className="rounded-2xl bg-green-50 px-3 py-2 text-right border border-green-100">
-              <p className={`font-black text-green-700 ${compact ? "text-[0.75rem]" : "text-xs"}`}>
-                {inStock ? "● In Stock" : "● Out of Stock"}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            <span className="rounded-full border border-orange-100 bg-orange-50 px-3 py-1 text-xs font-bold text-orange-700">
-              {category}
-            </span>
-
-            {PRODUCT_CARD_BADGES.map((badge) => (
-              <span
-                key={badge}
-                className="rounded-full border border-orange-100 bg-white/80 px-3 py-1 text-xs font-bold text-orange-700"
-              >
-                {badge}
-              </span>
-            ))}
-          </div>
-
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <p className={`font-black text-orange-700 ${compact ? "text-[2rem] sm:text-[2.15rem]" : "text-3xl"}`}>
-                ₹{formatPrice(product.price)}
-              </p>
-
-              <p className="mt-1 text-[11px] uppercase tracking-[0.18em] text-stone-400">
-                Freshly Prepared
-              </p>
-            </div>
-          </div>
-
-          <div className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-orange-100 bg-orange-50 ${compact ? "px-4 py-3" : "px-4 py-3"}`}>
-            <span className="text-sm font-bold text-stone-700">
-              Quantity
-            </span>
-
-            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-              <button
-                type="button"
-                onClick={() => onDecrease(product.id)}
-                disabled={quantity <= 0}
-                aria-label={`Decrease ${product.name}`}
-                className={`flex items-center justify-center rounded-full bg-white text-xl font-black text-orange-700 shadow-sm transition hover:bg-orange-100 disabled:cursor-not-allowed disabled:opacity-40 ${compact ? "h-11 w-11" : "h-11 w-11"}`}
-              >
-                −
-              </button>
-
-              <span className={`w-6 text-center font-black text-stone-900 ${compact ? "text-base" : "text-lg"}`}>
-                {quantity}
-              </span>
-
-              <button
-                type="button"
-                onClick={() => onAdd(product)}
-                disabled={!inStock}
-                aria-label={`Increase ${product.name}`}
-                className={`flex items-center justify-center rounded-full bg-orange-600 text-xl font-black text-white shadow-md transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-40 ${compact ? "h-11 w-11" : "h-11 w-11"}`}
-              >
-                +
-              </button>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <button
-              type="button"
-              onClick={() => onAdd(product)}
-              disabled={!inStock}
-              className="btn btn-secondary w-full text-sm font-black"
-            >
-              Add To Cart
-            </button>
-
-            <Link
-              to="/checkout"
-              className="btn btn-primary w-full text-sm font-black"
-            >
-              Buy Now
-            </Link>
-          </div>
-        </div>
-      </div>
-    </article>
-  );
+const ProductCard = memo(function ProductCard({product,quantity,onAdd,onDecrease}) {
+  const available=product.stock===true;
+  const image=product.image || "/product-placeholder.svg";
+  return <article className="sr-product">
+    <div className="sr-product-image">
+      <img src={optimizeCloudinarySquareImage(image,480) || image} alt={product.name} loading="lazy" width="480" height="480" onError={e=>{if(!e.currentTarget.src.endsWith("/product-placeholder.svg"))e.currentTarget.src="/product-placeholder.svg";}} />
+      {product.featured && <span className="sr-product-tag">Featured</span>}
+    </div>
+    <div className="sr-product-body">
+      <span className="sr-kicker">{available?"Made to order":"Currently unavailable"}</span>
+      <h3>{product.name}</h3>
+      <p className="sr-product-description">{product.sizes || product.description || "Traditional handmade sweet"}</p>
+      <strong className="sr-price">₹{formatPrice(product.price)}</strong>
+      <div className="sr-quantity"><button type="button" disabled={quantity<=0} onClick={()=>onDecrease(product.id)} aria-label={"Decrease "+product.name}>−</button><span aria-live="polite">{quantity}</span><button type="button" disabled={!available || quantity>=100} onClick={()=>onAdd(product)} aria-label={"Increase "+product.name}>+</button></div>
+      <button className="sr-primary" type="button" disabled={!available || quantity>=100} onClick={()=>onAdd(product)}>{quantity?"Add another":"Add to cart"}</button>
+      {available && <Link className="sr-secondary" to={"/buy/"+encodeURIComponent(product.id)}>Buy now</Link>}
+    </div>
+  </article>;
 });
 
-function HeroSection({ totalProducts, featuredCount, categoryCount, totalCartCount }) {
-  const heroStats = [
-    { value: totalProducts, label: "Live products" },
-    { value: featuredCount, label: "Featured picks" },
-    { value: categoryCount, label: "Auto categories" },
-    { value: totalCartCount, label: "Items in cart" },
-  ];
-
-  return (
-    <section className="relative isolate overflow-hidden py-10 lg:py-20">
-      <div className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_top_left,rgba(249,115,22,0.16),transparent_30%),radial-gradient(circle_at_top_right,rgba(251,191,36,0.14),transparent_24%),linear-gradient(180deg,#fffaf5_0%,#fff7ef_55%,#fffdfb_100%)]" />
-      <div className="absolute left-[-6rem] top-24 -z-10 h-56 w-56 rounded-full bg-orange-200/35 blur-3xl" />
-      <div className="absolute right-[-5rem] top-10 -z-10 h-64 w-64 rounded-full bg-amber-200/30 blur-3xl" />
-
-      <div className="mx-auto grid w-full max-w-[1480px] gap-12 px-4 sm:px-6 lg:grid-cols-2 lg:items-center lg:px-8 xl:gap-14">
-        <div className="space-y-7 text-center lg:text-left">
-          <span className="inline-flex items-center gap-2 rounded-full border border-orange-200 bg-white/85 px-4 py-2 text-[11px] font-black uppercase tracking-[0.3em] text-orange-700 shadow-sm backdrop-blur-xl">
-            Authentic Atreyapuram Craftsmanship
-          </span>
-
-          <div className="space-y-4">
-            <h1 className="max-w-4xl text-[clamp(2.75rem,8vw,6.3rem)] font-black leading-[0.9] tracking-tight text-stone-950">
-              Handmade
-              <span className="block bg-linear-to-r from-orange-700 via-orange-600 to-amber-500 bg-clip-text text-stone-950">
-                Premium Pure
-              </span>
-              Putharekulu
-            </h1>
-
-            <p className="mx-auto max-w-2xl text-[clamp(1rem,1.5vw,1.2rem)] leading-8 text-stone-600 lg:mx-0">
-              A premium realtime ecommerce homepage for handcrafted Andhra sweets, built for conversion, trust, and a polished startup-grade shopping experience.
-            </p>
-          </div>
-
-          <div className="flex flex-col gap-3 sm:flex-row sm:justify-center lg:justify-start">
-            <a
-              href="#featured-products"
-              className="inline-flex items-center justify-center gap-2 rounded-full bg-linear-to-r from-orange-600 to-amber-500 px-5 py-2.5 text-sm font-black text-stone-950 shadow-[0_18px_35px_rgba(249,115,22,0.28)] transition duration-300 hover:-translate-y-0.5 hover:from-orange-500 hover:to-amber-400"
-            >
-              Shop Now
-              <span aria-hidden="true">→</span>
-            </a>
-
-            <a
-              href="#track-order"
-              className="inline-flex items-center justify-center gap-2 rounded-full border border-orange-500 bg-orange-500/85 px-5 py-2.5 text-sm font-black text-white-700 shadow-sm backdrop-blur-xl transition duration-300 hover:-translate-y-0.5 hover:border-orange-400 hover:bg-orange-50"
-            >
-              Track Order
-            </a>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {heroStats.map((stat) => (
-              <div
-                key={stat.label}
-                className="rounded-[22px] border border-white/70 bg-white/80 p-4 text-left shadow-[0_18px_50px_rgba(249,115,22,0.08)] backdrop-blur-xl transition duration-300 hover:-translate-y-1"
-              >
-                <p className="text-2xl font-black tracking-tight text-stone-950">
-                  {stat.value}
-                </p>
-                <p className="mt-1 text-[11px] font-bold uppercase tracking-[0.22em] text-stone-500">
-                  {stat.label}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="relative">
-          <div className="absolute -left-4 top-10 hidden rounded-2xl border border-white/70 bg-white/90 px-4 py-3 shadow-[0_16px_40px_rgba(249,115,22,0.1)] backdrop-blur-xl lg:block">
-            <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-stone-400">
-              Realtime sync
-            </p>
-            <p className="mt-1 text-sm font-black text-orange-700">
-              Firestore live updates
-            </p>
-          </div>
-
-          <div className="absolute -right-3 bottom-8 hidden rounded-2xl border border-white/70 bg-white/90 px-4 py-3 shadow-[0_16px_40px_rgba(249,115,22,0.1)] backdrop-blur-xl lg:block">
-            <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-stone-400">
-              Fast delivery
-            </p>
-            <p className="mt-1 text-sm font-black text-orange-700">
-              Built for trust
-            </p>
-          </div>
-
-          <div className="relative overflow-hidden rounded-[32px] border border-white/70 bg-white/80 p-3 shadow-[0_28px_90px_rgba(249,115,22,0.16)] backdrop-blur-xl">
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(251,191,36,0.12),transparent_28%),radial-gradient(circle_at_bottom_left,rgba(249,115,22,0.12),transparent_26%)]" />
-
-            <div className="relative overflow-hidden rounded-[28px] border border-orange-100 bg-white">
-              <img
-                src={hero}
-                alt="Premium Putharekulu"
-                loading="eager"
-                decoding="async"
-                fetchPriority="high"
-                width="960"
-                height="720"
-                sizes="(min-width: 1024px) 50vw, 100vw"
-                className="fluid-image-frame w-full rounded-[28px] object-cover"
-              />
-
-              
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
+function HeroSection(){
+ return <section className="sr-editorial-hero">
+   <div className="sr-editorial-inner">
+     <div className="sr-editorial-copy">
+       <p className="sr-kicker">From the heart of Atreyapuram</p>
+       <h1>Tradition in<br/>every <em>bite.</em></h1>
+       <p>Delicate layers. Timeless recipes. Discover authentic handmade Putharekulu, freshly prepared for your sweetest moments.</p>
+       <div className="sr-hero-actions"><a className="sr-primary" href="#shop">Explore sweets →</a><Link className="sr-secondary" to="/track-order">Track order</Link></div>
+     </div>
+     <div className="sr-editorial-photo sr-original-hero"><img src={hero} alt="Sita Rama Putharekulu — authentic Atreyapuram style" fetchPriority="high" decoding="async"/><span>Handcrafted in Andhra Pradesh</span></div>
+   </div>
+   <div className="sr-trust-strip"><span>✦ Freshly made to order</span><span>✦ Traditional recipes</span><span>✦ Secure payments</span></div>
+ </section>;
 }
 
-function FeaturedSection({ products, loading, cartMap, onAdd, onDecrease }) {
-  if (loading) {
-    return (
-      <section id="featured-products" className="bg-white rounded-t-[50px] py-16">
-        <div className={pageShell}>
-          <SectionHeading
-            eyebrow="Featured drops"
-            title="Featured Products"
-            description="High-conviction picks from the current catalog, surfaced in a premium carousel-style layout."
-          />
 
-          <div className="mt-8 -mx-4 flex gap-4 overflow-x-auto px-4 pb-4 snap-x snap-mandatory scrollbar-hide overscroll-x-contain sm:-mx-6 sm:gap-5 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] lg:overflow-visible lg:px-0">
-            {Array.from({ length: 4 }).map((_, index) => (
-              <div key={index} className="w-[min(82vw,18rem)] snap-start shrink-0 sm:w-[min(20rem,100%)] lg:w-full lg:shrink">
-                <ProductSkeletonCard />
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-    );
-  }
 
-  if (!products.length) {
-    return null;
-  }
-
-  return (
-    <section id="featured-products" className="py-4 sm:py-6">
-      <div className={pageShell}>
-        <SectionHeading
-          eyebrow="Featured drops"
-          title="Featured Products"
-          description="Premium spotlight products selected directly from Firestore using the featured flag."
-          action={
-            <a
-              href="#track-order"
-              className="inline-flex items-center gap-2 rounded-full border border-orange-500 bg-white/85 px-5 py-3 text-sm font-black text-orange-700 shadow-sm backdrop-blur-xl transition duration-300 hover:-translate-y-0.5 hover:border-orange-400 hover:bg-orange-50"
-            >
-              Track an order
-            </a>
-          }
-        />
-
-        <div className="mt-8 -mx-4 flex gap-4 overflow-x-auto px-4 pb-4 snap-x snap-mandatory scrollbar-hide overscroll-x-contain sm:-mx-6 sm:gap-5 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] lg:overflow-visible lg:px-0">
-          {products.map((product) => {
-            const quantity = cartMap.get(product.id) || 0;
-
-            return (
-              <div key={product.id} className="w-[min(82vw,18rem)] snap-start shrink-0 sm:w-[min(20rem,100%)] lg:w-full lg:shrink">
-                <ProductCard
-                  product={product}
-                  quantity={quantity}
-                  onAdd={onAdd}
-                  onDecrease={onDecrease}
-                  compact
-                />
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function CategorySection({ category, products, cartMap, onAdd, onDecrease }) {
-  if (!products.length) {
-    return null;
-  }
-
-  return (
-    <section className="h-full rounded-[38px] border border-orange-100 bg-white/95 p-4 shadow-[0_20px_60px_rgba(249,115,22,0.08)] backdrop-blur-xl sm:p-5 lg:p-6">
-      
-      {/* HEADER */}
-      <div className="mb-5 flex items-start justify-between gap-4 border-b border-orange-100 pb-4">
-        <div className="min-w-0">
-          <span className="inline-flex items-center gap-2 rounded-full border border-orange-200 bg-orange-50 px-3 py-1 text-[10px] font-black uppercase tracking-[0.22em] text-orange-700">
-            Shop by category
-          </span>
-
-          <h2 className="mt-3 text-[clamp(1.3rem,2vw,2rem)] font-black leading-tight tracking-tight text-stone-950">
-            {category}
-          </h2>
-
-          <p className="mt-1 text-sm leading-6 text-stone-500">
-            Browse premium products in this collection.
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-orange-100 bg-orange-50 px-4 py-3 text-center shadow-sm">
-          <p className="text-[10px] font-black uppercase tracking-[0.22em] text-stone-400">
-            Products
-          </p>
-
-          <p className="mt-1 text-xl font-black text-orange-700">
-            {products.length}
-          </p>
-        </div>
-      </div>
-
-      {/* PRODUCTS GRID */}
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-        {products.map((product) => {
-          const quantity = cartMap.get(product.id) || 0;
-
-          return (
-            <div key={product.id} className="h-full">
-              <ProductCard
-                product={product}
-                quantity={quantity}
-                onAdd={onAdd}
-                onDecrease={onDecrease}
-                compact
-              />
-            </div>
-          );
-        })}
-      </div>
-    </section>
-  );
+function CategorySection({category,products,cartMap,onAdd,onDecrease}){
+ return <section className="sr-collection"><h3>{category}</h3><div className="sr-product-grid">{products.map(product=><ProductCard key={product.id} product={product} quantity={cartMap.get(product.id)||0} onAdd={onAdd} onDecrease={onDecrease}/>)}</div></section>;
 }
 
 function TrackOrderSection({
@@ -1165,8 +802,8 @@ function HomePage() {
 
         setProducts(
           snapshot.docs.map((document) => ({
-            id: document.id,
             ...document.data(),
+            id: document.id,
           }))
         );
       } catch (setupError) {
@@ -1175,7 +812,7 @@ function HomePage() {
         const fallback = await loadFallbackProducts();
 
         if (isActive) {
-          setProducts(fallback);
+          setProducts(fallback.map(product=>({...product,stock:false})));
         }
       } finally {
         if (isActive) {
@@ -1259,20 +896,10 @@ function HomePage() {
       setTrackedOrder(null);
       setHasSearched(true);
 
-      const snapshot = await getDocs(
-        query(
-          collection(db, "orders"),
-          where("phone", "==", sanitizedPhone),
-          where("razorpayOrderId", "==", sanitizedOrderId)
-        )
-      );
-
-      const foundOrder = snapshot.docs[0]
-        ? {
-            id: snapshot.docs[0].id,
-            ...snapshot.docs[0].data(),
-          }
-        : null;
+      const api = import.meta.env.VITE_API_BASE || (import.meta.env.DEV ? "http://localhost:5000" : "https://sita-rama-backend.onrender.com");
+      const response = await fetch(api+"/api/order/track",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({phone:sanitizedPhone,orderId:sanitizedOrderId})});
+      if (!response.ok && response.status!==404) throw new Error("Tracking unavailable");
+      const foundOrder = response.ok ? await response.json() : null;
 
       if (foundOrder) {
         setTrackedOrder(foundOrder);
@@ -1287,13 +914,13 @@ function HomePage() {
   };
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#fffaf5]">
-      <header className="sticky top-0 z-50 border-b border-orange-100/80 bg-white/88 shadow-[0_10px_30px_rgba(249,115,22,0.06)] backdrop-blur-xl">
+    <div className="sr-store min-h-screen overflow-x-hidden bg-[#fffaf5]">
+      <header className="sr-header sticky top-0 z-50 border-b border-orange-100/80 bg-white/88 shadow-[0_10px_30px_rgba(249,115,22,0.06)] backdrop-blur-xl">
         <div className={`${pageShell} flex items-center justify-between py-4 sm:py-5`}>
           <Link to="/" className="leading-none transition hover:opacity-90">
-            <h1 className="text-[clamp(1.1rem,2vw,1.75rem)] font-black tracking-tight text-stone-950">
+            <span className="block sr-brand text-[clamp(1.1rem,2vw,1.75rem)]">
               SITA RAMA
-            </h1>
+            </span>
 
             <span className="text-[10px] font-black uppercase tracking-[0.34em] text-orange-600 sm:text-xs">
               Putharekulu
@@ -1302,14 +929,14 @@ function HomePage() {
 
           <nav className="flex items-center gap-2 sm:gap-3">
             <a
-              href="#featured-products"
+              href="#shop"
               className="hidden rounded-full px-4 py-2 text-sm font-bold text-stone-600 transition hover:bg-orange-50 hover:text-orange-700 md:inline-flex"
             >
-              Featured
+              Shop
             </a>
 
             <a
-              href="#track-order"
+              href="/track-order"
               className="hidden rounded-full px-4 py-2 text-sm font-bold text-stone-600 transition hover:bg-orange-50 hover:text-orange-700 md:inline-flex"
             >
               Track
@@ -1343,17 +970,9 @@ function HomePage() {
       />
 
       <main>
-        <FeaturedSection
-          products={featuredProducts}
-          loading={productsLoading}
-          cartMap={cartMap}
-          onAdd={addToCart}
-          onDecrease={decreaseQty}
-        />
+        
 
-        <DeferredSection
-          minHeight={900}
-          render={() => (
+        <section id="shop" className="sr-shop scroll-mt-24">
             <>
               {productsLoading ? (
                 <section className="py-10 sm:py-12 lg:py-14">
@@ -1361,11 +980,11 @@ function HomePage() {
                     <SectionHeading
                       eyebrow="Shop by category"
                       title="Signature Collection"
-                      description="Realtime Firestore-driven product categories with premium cards and conversion-focused spacing."
+                      description="Our handcrafted sweets are loading."
                     />
 
                     <div className="mt-8 grid gap-6 [grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr))]">
-                      {Array.from({ length: 6 }).map((_, index) => (
+                      {Array.from({ length: 2 }).map((_, index) => (
                         <ProductSkeletonCard key={index} />
                       ))}
                     </div>
@@ -1377,10 +996,10 @@ function HomePage() {
                     <SectionHeading
                       eyebrow="Shop by category"
                       title="Signature Collection"
-                      description="Browse products grouped by category in a side-by-side responsive grid for faster scanning and less scrolling."
+                      description="Find your favourite traditional sweet, freshly prepared for you."
                     />
 
-                    <div className="mt-8 grid grid-cols-1 gap-8 2xl:grid-cols-2">
+                    <div className="mt-8 grid grid-cols-1 gap-8">
                       {categorySections.map((section) => (
                         <CategorySection
                           key={section.category}
@@ -1405,15 +1024,14 @@ function HomePage() {
                         No products available yet
                       </h2>
                       <p className="mt-3 text-sm leading-7 text-stone-500">
-                        Add products in Firebase to automatically populate the featured and category sections.
+                        Please check back soon for our sweets.
                       </p>
                     </div>
                   </div>
                 </section>
               )}
             </>
-          )}
-        />
+        </section>
 
         <section className="py-10 sm:py-14 lg:py-16 scroll-mt-24">
           <div className={pageShell}>
@@ -1436,11 +1054,11 @@ function HomePage() {
                 <SectionHeading
                   eyebrow="Brand Story"
                   title="Why Choose Sita Rama Putharekulu"
-                  description="At Sita Rama Putharekulu, every sweet is freshly prepared only after receiving your order to ensure authentic taste, freshness, and premium quality. We do not store previously prepared sweets. Our handmade Atreyapuram Putharekulu are crafted using traditional recipes, pure ingredients, and careful preparation methods passed through generations, making every order a fresh, premium homemade sweet experience."
+                  description="Rooted in Atreyapuram, our sweets are handcrafted using traditional recipes and prepared fresh for every order."
                 />
 
                 <p className="text-sm leading-7 text-stone-600 sm:text-base">
-                  This is our promise for customers looking for authentic Atreyapuram Putharekulu, pure ghee sweets, and traditional homemade sweets delivered with care.
+                  Made with care, for everyday joy and special celebrations.
                 </p>
 
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -1464,7 +1082,7 @@ function HomePage() {
         </section>
       </main>
 
-      <section className="bg-gradient-to-b from-white to-orange-50 py-14 sm:py-18 lg:py-20 scroll-mt-24">
+      <section className="sr-faq bg-gradient-to-b from-white to-orange-50 py-10 sm:py-14 scroll-mt-24">
         <div className={pageShell}>
           <div className="mx-auto max-w-4xl text-center">
             <span className="inline-flex items-center gap-2 rounded-full border border-orange-200 bg-white px-4 py-2 text-[11px] font-black uppercase tracking-[0.3em] text-orange-600 shadow-sm">
@@ -1480,13 +1098,13 @@ function HomePage() {
             </p>
           </div>
 
-          <div className="mx-auto mt-10 max-w-5xl space-y-4">
+          <div className="mx-auto mt-6 max-w-3xl space-y-2">
             {FAQS.map((faq) => (
               <details
                 key={faq.question}
                 className="group overflow-hidden rounded-3xl border border-orange-100 bg-white shadow-sm transition hover:shadow-md"
               >
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-5 font-black text-stone-900 sm:px-6">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-4 py-3 font-semibold text-stone-900 sm:px-6">
                   <span className="text-sm leading-6 sm:text-base">{faq.question}</span>
 
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-orange-50 text-2xl text-orange-600 transition duration-300 group-open:rotate-45 group-open:bg-orange-100">
@@ -1505,19 +1123,19 @@ function HomePage() {
         </div>
       </section>
 
-      <nav className="fixed bottom-4 left-4 right-4 z-50 rounded-full border border-orange-100 bg-white/95 px-3 py-2 shadow-[0_18px_50px_rgba(249,115,22,0.18)] backdrop-blur-xl sm:hidden">
+      <nav aria-label="Mobile shopping navigation" className="sr-mobile-nav fixed bottom-4 left-4 right-4 z-50 rounded-full border border-orange-100 bg-white/95 px-3 py-2 shadow-[0_18px_50px_rgba(249,115,22,0.18)] backdrop-blur-xl md:hidden">
         <div className="grid grid-cols-4 gap-2 text-center text-[11px] font-bold text-stone-600">
           <a href="#" className="flex flex-col items-center gap-1 rounded-full px-2 py-2 transition hover:bg-orange-50 hover:text-orange-700">
             <span className="text-base">🏠</span>
             Home
           </a>
 
-          <a href="#featured-products" className="flex flex-col items-center gap-1 rounded-full px-2 py-2 transition hover:bg-orange-50 hover:text-orange-700">
-            <span className="text-base">⭐</span>
-            Featured
+          <a href="#shop" className="flex flex-col items-center gap-1 rounded-full px-2 py-2 transition hover:bg-orange-50 hover:text-orange-700">
+            <span className="text-base">▦</span>
+            Shop
           </a>
 
-          <a href="#track-order" className="flex flex-col items-center gap-1 rounded-full px-2 py-2 transition hover:bg-orange-50 hover:text-orange-700">
+          <a href="/track-order" className="flex flex-col items-center gap-1 rounded-full px-2 py-2 transition hover:bg-orange-50 hover:text-orange-700">
             <span className="text-base">📦</span>
             Track
           </a>

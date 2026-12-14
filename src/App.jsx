@@ -1,8 +1,10 @@
 import { lazy, Suspense } from "react";
 import { Routes, Route } from "react-router-dom";
 
+import "./premium.css";
 import ErrorBoundary from "./components/ErrorBoundary";
 
+const TrackOrderPage = lazy(() => import("./pages/TrackOrderPage"));
 const HomePage = lazy(() => import("./pages/HomePage"));
 const ReviewsPage = lazy(() => import("./pages/ReviewsPage"));
 const BuyNowPage = lazy(() => import("./pages/BuyNowPage"));
@@ -18,7 +20,7 @@ const NotFoundPage = lazy(() => import("./pages/NotFoundPage"));
 
 function PageFallback() {
   return (
-    <div className="min-h-screen bg-[#fffaf5]" />
+    <div role="status" className="min-h-screen grid place-items-center bg-[#fff8ee] text-orange-900"><span>Loading Sita Rama…</span></div>
   );
 }
 
@@ -36,7 +38,7 @@ function App() {
 
           <Route
             path="/track-order"
-            element={<HomePage />}
+            element={<TrackOrderPage />}
           />
 
           <Route
