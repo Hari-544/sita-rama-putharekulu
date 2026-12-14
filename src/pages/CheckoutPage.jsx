@@ -10,7 +10,8 @@ import {
 import { setSeoMeta } from "../utils/seo";
 
 import { deliveryErrors, digits } from "../utils/checkoutValidation";
-import { RTC_PICKUP_ROUTE, RTC_PICKUP_STATES } from "../../backend/services/rtcPickup.js";
+import { RTC_PICKUP_ROUTE } from "../../backend/services/rtcPickup.js";
+import RtcPickupPicker from "../components/RtcPickupPicker";
 
 const rtcPickupOnly = import.meta.env.VITE_RTC_PICKUP_ONLY === "true";
 
@@ -61,7 +62,6 @@ function CheckoutPage() {
       pickupRouteId: "",
     });
 
-  const [pickupState, setPickupState] = useState("");
   const [touched, setTouched] = useState({});
   const [paymentError, setPaymentError] = useState("");
   const [verificationPending, setVerificationPending] = useState(false);
@@ -406,38 +406,12 @@ function CheckoutPage() {
 
               {rtcPickupOnly && (
                 <div className="rounded-2xl bg-orange-50 p-4 text-stone-800">
-                  <label htmlFor="pickup-state" className="block text-sm font-bold">Pickup state</label>
-                  <select
-                    id="pickup-state"
-                    disabled={processing}
-                    value={pickupState}
-                    onChange={e => {setPickupState(e.target.value);setCustomer(old => ({...old,pickupRouteId:""}));}}
-                    className="mb-3 mt-2 w-full rounded-xl border border-orange-200 bg-white p-3"
-                  >
-                    <option value="">Choose a pickup state</option>
-                    {RTC_PICKUP_STATES.map(state => <option key={state} value={state}>{state}</option>)}
-                  </select>
-                  {pickupState === RTC_PICKUP_ROUTE.state && <>
-                  <label htmlFor="pickup-route" className="block text-sm font-bold">RTC pickup destination</label>
-                  <select
-                    id="pickup-route"
-                    disabled={processing}
-                    required
-                    value={customer.pickupRouteId}
-                    onChange={e => setCustomer(old => ({...old,pickupRouteId:e.target.value}))}
-                    className="mt-2 w-full rounded-xl border border-orange-200 bg-white p-3"
-                    aria-describedby="pickup-instructions"
-                  >
-                    <option value="">Choose your pickup counter</option>
-                    <option value={RTC_PICKUP_ROUTE.id}>{RTC_PICKUP_ROUTE.destination}</option>
-                  </select>
-                  </>}
-                  {pickupState === "Telangana" && <p role="status" className="mt-2 text-sm">
-                    No Telangana pickup counters are available for payment yet. Contact us to ask about your nearest counter.
-                  </p>}
+                  <p className="text-sm font-bold">RTC pickup destination</p>
+                  <RtcPickupPicker value={customer.pickupRouteId} disabled={processing}
+                    onChange={pickupRouteId => setCustomer(old => ({...old,pickupRouteId}))} />
                   <p id="pickup-instructions" className="mt-2 text-sm">
                     We send parcels from {RTC_PICKUP_ROUTE.origin}. The address below is for your order record, not doorstep delivery.
-                    Wait for pickup instructions before heading to the counter.
+                    This is a test checkout. Wait for pickup instructions before heading to a counter.
                   </p>
                 </div>
               )}

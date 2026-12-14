@@ -39,3 +39,19 @@ test("email tracking links use the explicitly configured origin or omit the link
   assert.equal(trackingLink("order_fixture","https://preview.example.invalid/other"),null);
   assert.equal(trackingLink("order_fixture","http://preview.example.invalid"),null);
 });
+
+test("featured cities and smaller towns are searchable and payable in test mode", async () => {
+  const { RTC_PICKUP_ROUTES, searchPickupRoutes } = await import("../services/rtcPickup.js");
+  for (const route of RTC_PICKUP_ROUTES) {
+    const input = {...customer,pickupRouteId:route.id};
+    assert.deepEqual(deliveryErrors(input,rtc),{});
+    const order = validateCustomer(input,rtc);
+    assert.equal(order.pickup.city,route.city);
+    assert.equal(order.address,customer.address);
+  }
+  assert.equal(searchPickupRoutes("JBS","Telangana")[0].city,"Secunderabad");
+  assert.equal(searchPickupRoutes("Vizag")[0].city,"Visakhapatnam");
+  assert.equal(searchPickupRoutes("ambajipeta")[0].city,"Ambajipeta");
+  assert.deepEqual(searchPickupRoutes("vizag","Telangana"),[]);
+  assert.equal(pickupForOrder({pickup:{...RTC_PICKUP_ROUTE,destination:"Historical counter"}}).destination,"Historical counter");
+});

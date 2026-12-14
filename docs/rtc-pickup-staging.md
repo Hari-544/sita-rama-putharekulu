@@ -1,6 +1,6 @@
 # RTC parcel pickup on the v2 branch
 
-Confirmed route: Ravulapalem RTC bus stand → Bhimavaram RTC parcel counter, Andhra Pradesh. Telangana is shown but has no payable counter yet. Leave other routes off until the receiving counter, parcel acceptance, fees and collection instructions are confirmed. Keep the customer address and PIN separate from the counter. Do not use them for doorstep delivery.
+Confirmed merchant route: Ravulapalem → Bhimavaram. The picker includes selected test locations from the [APSRTC directory](https://www.apsrtc.ap.gov.in/Logistics/Booking%20counters%20in%20AP.pdf) and [TGSRTC logistics contacts](https://tgsrtc.telangana.gov.in/logistic-contacts). All listed destinations support test checkout in v2, not real carrier bookings. Confirm the exact counter, fees and acceptance before live payment. The customer address stays separate from the pickup point.
 
 ## Enable in isolated staging only
 
@@ -11,4 +11,4 @@ Confirmed route: Ravulapalem RTC bus stand → Bhimavaram RTC parcel counter, An
 
 ## Handoff
 
-In staging, verify Cart and Buy Now, mobile address and counter entry, the Telangana unavailable message, a Razorpay test payment, the matching order in Admin, tracking, and both email types. Verify email links open staging and no address appears in tracking. Mark a parcel dispatched after handing it to RTC. Only mark it collected after the customer has collected it. Existing orders retain their original statuses and delivery address. Confirm separately how customers will receive pickup instructions and who pays any carrier fee before production enablement.
+In staging, verify Cart and Buy Now, mobile address and counter entry, the compact search picker on mobile and desktop and a Telangana selection, a Razorpay test payment, the matching order in Admin, tracking, and both email types. Verify email links open staging and no address appears in tracking. Mark a parcel dispatched after handing it to RTC. Only mark it collected after the customer has collected it. Existing orders retain their original statuses and delivery address. Confirm separately how customers will receive pickup instructions and who pays any carrier fee before production enablement.

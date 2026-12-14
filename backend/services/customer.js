@@ -1,4 +1,4 @@
-import { RTC_PICKUP_ROUTE } from "./rtcPickup.js";
+import { getPickupRoute } from "./rtcPickup.js";
 
 export function validateCustomer(input, { rtcPickupOnly = false } = {}) {
   const fields = {name:100,email:254,phone:20,address:500,pincode:6};
@@ -12,8 +12,9 @@ export function validateCustomer(input, { rtcPickupOnly = false } = {}) {
   if (c.address.length < 10 || !/^[1-9][0-9]{5}$/.test(c.pincode)) throw new Error("Invalid customer address");
   const contact = {customerName:c.name,customerEmail:c.email,phone:c.phone,address:c.address,pincode:c.pincode};
   if (rtcPickupOnly) {
-    if (input.pickupRouteId !== RTC_PICKUP_ROUTE.id) throw new Error("Unsupported RTC pickup route");
-    return {...contact,pickup:RTC_PICKUP_ROUTE};
+    const pickup = getPickupRoute(input.pickupRouteId);
+    if (!pickup) throw new Error("Unsupported RTC pickup route");
+    return {...contact,pickup};
   }
   if (input.pickupRouteId != null) throw new Error("RTC pickup is not enabled");
   return contact;
